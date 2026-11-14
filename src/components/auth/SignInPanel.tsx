@@ -1,6 +1,7 @@
 import { LoaderCircle } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { LogoMark } from '@/components/brand/Logo'
+import { AUTH_MODE } from '@/lib/config'
 
 function GoogleG() {
   return (
@@ -41,7 +42,9 @@ export function SignInPanel({ title = 'Create your profile', reason }: { title?:
         <GoogleButton />
       </div>
       <p className="mt-4 text-[12px] leading-relaxed text-faint">
-        Google sign-in only, no passwords. Demo mode: this pretends to sign you in until the backend is connected.
+        Google sign-in only, no passwords.
+        {AUTH_MODE === 'mock' && ' Demo mode: this pretends to sign you in.'}
+        {AUTH_MODE === 'dev' && ' Local backend: you pick any email instead.'}
       </p>
     </div>
   )

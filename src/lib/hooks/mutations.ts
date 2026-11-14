@@ -115,3 +115,39 @@ export function useModerate() {
       ]),
   })
 }
+
+/** Admin: take a published prompt down. Its open reports are closed with it. */
+export function useRemovePrompt() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.remove(id, reason),
+    onSuccess: (_result, { id }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: qk.reports }),
+        queryClient.removeQueries({ queryKey: qk.prompt(id) }),
+        refreshPublicData(queryClient),
+      ]),
+  })
+}
+
+export function useResolveReport() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'dismiss' | 'actioned' }) => api.resolveReport(id, action),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.reports }),
+  })
+}
+
+/** Admin: a banned creator can't submit or upload; their published prompts stay until removed. */
+export function useSetBan() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ handle, banned, reason }: { handle: string; banned: boolean; reason?: string }) =>
+      api.setBan(handle, banned, reason),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: qk.queue }),
+        queryClient.invalidateQueries({ queryKey: qk.reports }),
+      ]),
+  })
+}

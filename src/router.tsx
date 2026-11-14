@@ -34,6 +34,7 @@ export const router = createBrowserRouter([
       { path: 'share', lazy: page(() => import('./pages/SharePage')) },
       { path: 'share/:id', lazy: page(() => import('./pages/SharePage')) },
       { path: 'admin', lazy: page(() => import('./pages/AdminPage')) },
+      { path: 'auth/callback', lazy: page(() => import('./pages/AuthCallbackPage')) },
       { path: '*', lazy: page(() => import('./pages/NotFoundPage')) },
     ],
   },

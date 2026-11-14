@@ -9,26 +9,35 @@ The backend lives in its own repository, `Underrated-prompt-backend`.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # the in-browser demo: http://localhost:5173
+npm run dev:live   # against the local backend (run `npm run dev` in the backend repo first)
 ```
 
 ```bash
 npm run typecheck  # TypeScript
-npm run build      # production build in dist/
-npm run preview    # serve the production build on http://localhost:4173
+npm run build      # production build in dist/ (demo mode)
+npm run build:live # production build against the local backend; `npm run preview:live` serves it
 ```
 
-## Demo mode (no backend yet)
+## Three ways to run
 
-Everything runs in the browser for now:
+| Mode | Data | Sign-in | How |
+|---|---|---|---|
+| Demo | answered in the browser (`src/lib/api/mock/`), stored in `localStorage` | pretends to sign in with Google, as an admin | `npm run dev` |
+| Local backend | the backend's files and API on port 8787, through Vite's proxy | a local sign-in dialog: any email, optionally as an admin | `npm run dev:live` (settings in `.env.live`) |
+| AWS | the CDN's files and the API | Google through Cognito | build with the values in `.env.example` (put them in `.env.production.local`) |
 
-- `src/lib/api/mock/` answers every API call and stores what you do in `localStorage`.
-  `src/lib/api/index.ts` is the only file the UI imports, so the real backend can replace the mock
-  without touching the pages.
-- "Continue with Google" pretends to sign you in, and makes you the admin so you can review your own
-  submissions at `/admin`.
-- The photos in `public/mock/` are cropped from the reference design. They are placeholders until real
-  uploads exist.
+`src/lib/api/index.ts` is the only file the UI imports for data. It loads either the live client
+(`src/lib/api/live/`) or the demo, so only one of them is in a build.
+
+With the live backend:
+
+- Feeds, prompt pages, creator pages and search come from the publisher's JSON files; counters come from
+  one small stats file. Your own likes and copies show at once and stay until that file catches up.
+- Images are made in the browser in two sizes (WebP, or JPEG on Safari) and uploaded straight to storage
+  through signed forms when you submit.
+- `src/contract/` is copied from the backend by its `npm run sync:contract`: the same schemas on both sides.
+  Don't edit it here.
 
 To reset the demo, clear this site's data in your browser (or run `localStorage.clear()` in the console).
 
@@ -40,5 +49,8 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/components/prompt/` | Prompt cards and their previews (image, before/after, code, checklist, text) |
 | `src/components/layout/` | Sidebar, top bar with the Live/Visitors counters and search, mobile tab bar |
 | `src/lib/catalog.ts` | Editable lists: prompt types, "works with" tools, sort orders, limits |
-| `src/lib/validation.ts` | Zod rules for the share form and profiles (to be shared with the backend) |
+| `src/lib/validation.ts` | Zod rules for the share form and profiles |
+| `src/lib/api/live/` | The client for the real backend: files, API calls, uploads, counters |
+| `src/auth/` | Sign-in: Cognito (Google), the local dev sign-in, or the demo |
+| `src/contract/` | Schemas and types copied from the backend repo |
 | `src/lib/presence.ts` | The Visitors / Live heartbeat |

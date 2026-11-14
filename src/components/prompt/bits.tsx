@@ -70,7 +70,7 @@ export function MiniThumb({ prompt, className }: { prompt: Pick<Prompt, 'images'
   return (
     <div className={cn('grid aspect-[11/8] shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-card-2', className)}>
       {image ? (
-        <img src={image.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+        <img src={image.thumbUrl ?? image.url} alt="" className="h-full w-full object-cover" loading="lazy" />
       ) : (
         <Icon className="size-6 text-muted" strokeWidth={1.6} aria-hidden />
       )}

@@ -1,34 +1,39 @@
-import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api } from './api'
 import { qk } from './hooks/keys'
 import { getVisitorId } from './visitor'
 
 /**
- * Visitors / Live counters (ARCHITECTURE.md §4.6).
+ * Visitors / Live counters (docs/ARCHITECTURE.md §4.6 in the backend repo).
  *  - The first heartbeat goes out once the tab has been visible for ~3 s (skips bounces and prerendering).
- *  - Then one every 60 s while the tab stays visible; hidden tabs send nothing.
+ *  - Then one after the number of seconds the server asks for (60, longer when many people are online),
+ *    while the tab stays visible; hidden tabs send nothing.
  *  - Prompt pages viewed since the last beat ride along, so views cost no extra requests.
  */
 const FIRST_BEAT_DELAY = 3_000
-const BEAT_INTERVAL = 60_000
+const DEFAULT_INTERVAL = 60
+const MIN_INTERVAL = 20
+const MAX_INTERVAL = 600
 
 let lastBeatAt = 0
+let nextIntervalSeconds = DEFAULT_INTERVAL
 let inFlight: Promise<void> | null = null
 const pendingViews = new Set<string>()
 
 export function sendHeartbeat(queryClient: QueryClient): Promise<void> {
   if (inFlight) return inFlight
-  const viewed = [...pendingViews]
-  pendingViews.clear()
+  const viewed = [...pendingViews].slice(0, 20)
+  for (const id of viewed) pendingViews.delete(id)
   inFlight = api
     .heartbeat({ visitorId: getVisitorId(), viewedPromptIds: viewed })
     .then((stats) => {
       lastBeatAt = Date.now()
+      if (stats.next) nextIntervalSeconds = Math.min(MAX_INTERVAL, Math.max(MIN_INTERVAL, stats.next))
       queryClient.setQueryData(qk.siteStats, stats)
     })
     .catch(() => {
-      viewed.forEach((id) => pendingViews.add(id)) // try again on the next beat
+      for (const id of viewed) pendingViews.add(id) // try again on the next beat
     })
     .finally(() => {
       inFlight = null
@@ -50,21 +55,19 @@ export function usePresence(): void {
 
   useEffect(() => {
     if (navigator.webdriver) return // automated browsers aren't visitors
-    let firstTimer: number | undefined
-    let interval: number | undefined
+    let timer: number | undefined
 
-    const stop = () => {
-      window.clearTimeout(firstTimer)
-      window.clearInterval(interval)
-    }
-    const beatAndRepeat = () => {
-      void sendHeartbeat(queryClient)
-      interval = window.setInterval(() => void sendHeartbeat(queryClient), BEAT_INTERVAL)
+    const stop = () => window.clearTimeout(timer)
+    const schedule = (ms: number) => {
+      stop()
+      timer = window.setTimeout(async () => {
+        await sendHeartbeat(queryClient)
+        schedule(nextIntervalSeconds * 1000)
+      }, ms)
     }
     const start = () => {
-      stop()
-      if (lastBeatAt === 0) firstTimer = window.setTimeout(beatAndRepeat, FIRST_BEAT_DELAY)
-      else beatAndRepeat()
+      if (lastBeatAt === 0) schedule(FIRST_BEAT_DELAY)
+      else schedule(Math.max(0, lastBeatAt + nextIntervalSeconds * 1000 - Date.now()))
     }
     const onVisibility = () => (document.visibilityState === 'visible' ? start() : stop())
     // Leaving the page: flush any views that haven't been sent yet.

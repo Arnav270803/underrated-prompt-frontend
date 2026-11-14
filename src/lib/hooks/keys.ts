@@ -12,6 +12,7 @@ export const qk = {
   me: (userId: string | undefined) => ['me', userId] as const,
   mySubmissions: (userId: string | undefined) => ['my-submissions', userId] as const,
   queue: ['admin-queue'] as const,
+  reports: ['admin-reports'] as const,
 }
 
 /** Everything that shows published prompts; refreshed after an approval or removal. */

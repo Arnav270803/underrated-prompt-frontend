@@ -44,7 +44,7 @@ function fromSubmission(s: Submission): DraftState {
     whatItDoes: s.whatItDoes,
     tools: s.tools,
     tags: s.tags,
-    images: s.images.map((img, i) => ({ ...img, id: `existing-${i}`, bytes: 0 })),
+    images: s.images.map((img, i) => ({ ...img, id: `existing-${i}`, serverId: img.id, bytes: 0 })),
     videoUrl: s.videoUrl ?? '',
     sampleOutput: s.sampleOutput ?? '',
     tips: s.tips ?? '',
@@ -149,12 +149,18 @@ function ShareForm({ profile, editing }: { profile: CreatorProfile; editing?: Su
     }
     submit.mutate(parsed.data, {
       onSuccess: (submission) => setDone(submission),
-      onError: (error) =>
+      onError: (error) => {
+        // The server names the field when it can (e.g. a duplicate prompt): show it under that field too.
+        const fields = error instanceof ApiError ? error.fields : undefined
+        if (fields) setErrors((prev) => ({ ...prev, ...fields }))
         toast({
           title: "Couldn't submit your prompt",
-          description: error instanceof ApiError ? error.message : 'Something went wrong. Please try again.',
+          description:
+            (fields && Object.values(fields)[0]) ||
+            (error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'),
           tone: 'error',
-        }),
+        })
+      },
     })
   }
 

@@ -2,6 +2,8 @@ import { Check, CircleCheck, Inbox, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
+import { BanButton } from '@/components/admin/moderation'
+import { ReportsPanel } from '@/components/admin/ReportsPanel'
 import { SignInPanel } from '@/components/auth/SignInPanel'
 import { HighlightedPrompt, ToolChip, TypeBadge } from '@/components/prompt/bits'
 import { PromptCard } from '@/components/prompt/PromptCard'
@@ -14,12 +16,14 @@ import { REJECT_REASONS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { timeAgo } from '@/lib/format'
 import { useModerate } from '@/lib/hooks/mutations'
-import { useAdminQueue } from '@/lib/hooks/queries'
+import { useAdminQueue, useAdminReports } from '@/lib/hooks/queries'
 import { promptPath } from '@/lib/prompt-utils'
 
 export default function AdminPage() {
   const { session } = useAuth()
   const queue = useAdminQueue(Boolean(session?.isAdmin))
+  const reports = useAdminReports(Boolean(session?.isAdmin))
+  const [tab, setTab] = useState<'queue' | 'reports'>('queue')
   const [selected, setSelected] = useState(0)
   const [rejecting, setRejecting] = useState<string | null>(null)
   const moderate = useModerate()
@@ -36,7 +40,8 @@ export default function AdminPage() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || rejecting || moderate.isPending) return
+      if (tab !== 'queue' || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || rejecting || moderate.isPending) return
+      if (document.querySelector('dialog[open]')) return
       const item = items[selected]
       if (event.key === 'j') setSelected((i) => Math.min(items.length - 1, i + 1))
       else if (event.key === 'k') setSelected((i) => Math.max(0, i - 1))
@@ -70,14 +75,40 @@ export default function AdminPage() {
         }
       />
 
-      {queue.isPending ? (
+      <div role="tablist" aria-label="Moderation" className="mb-5 inline-flex rounded-full border border-line-2 p-1">
+        {(
+          [
+            ['queue', 'Waiting for review', items.length],
+            ['reports', 'Reports', reports.data?.length ?? 0],
+          ] as const
+        ).map(([id, label, count]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={cn(
+              'h-9 rounded-full px-4 text-[14px] font-semibold transition-colors',
+              tab === id ? 'bg-pill text-fg' : 'text-muted hover:text-fg',
+            )}
+          >
+            {label}
+            {count > 0 && <span className="ml-1.5 tabular-nums text-accent">{count}</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'reports' ? (
+        <ReportsPanel />
+      ) : queue.isPending ? (
         <div className="space-y-4">
           <Skeleton className="h-72 rounded-2xl" />
           <Skeleton className="h-72 rounded-2xl" />
         </div>
       ) : items.length === 0 ? (
         <EmptyState icon={Inbox} title="Nothing to review">
-          New submissions show up here. In the demo, share a prompt and it will appear.
+          New submissions show up here.
         </EmptyState>
       ) : (
         <ol className="space-y-4">
@@ -145,6 +176,15 @@ function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartR
           <PromptCard prompt={s} inert />
           <p className="mt-2 text-[12.5px] text-muted">
             by @{s.author.handle} · submitted {timeAgo(s.createdAt)}
+            {item.author && (
+              <>
+                {' · '}
+                {item.author.approvedCount
+                  ? `${item.author.approvedCount} approved before`
+                  : 'first submission'}
+                {item.author.banned && ' · banned'}
+              </>
+            )}
           </p>
         </div>
 
@@ -221,13 +261,18 @@ function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartR
               </div>
             </form>
           ) : (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="primary" onClick={onApprove} loading={busy}>
                 <Check className="size-4" aria-hidden /> Approve
               </Button>
               <Button variant="outline" onClick={onStartReject} disabled={busy}>
                 <X className="size-4" aria-hidden /> Reject
               </Button>
+              {item.author && (
+                <span className="ml-auto">
+                  <BanButton handle={item.author.handle} banned={item.author.banned} />
+                </span>
+              )}
             </div>
           )}
         </div>

@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:live": "vite --mode live",
     "build": "tsc -b && vite build",
+    "build:live": "tsc -b && vite build --mode live",
     "typecheck": "tsc -b",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview:live": "vite preview --mode live"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -15,6 +18,7 @@
     "lucide-react": "^1.73.0",
     "minisearch": "^7.2.0",
     "motion": "^14.14.0",
+    "oidc-client-ts": "^3.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.1",

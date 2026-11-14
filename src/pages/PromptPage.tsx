@@ -1,6 +1,8 @@
 import { ArrowLeft, ArrowUpRight, Copy, Eye, Flag, Lightbulb, Link2, Play, SearchX, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { useAuth } from '@/auth/AuthProvider'
+import { RemovePromptButton } from '@/components/admin/moderation'
 import { BookmarkButton, CopyPromptButton, LikeButton } from '@/components/prompt/actions'
 import { HighlightedPrompt, ToolChip, TypeBadge } from '@/components/prompt/bits'
 import { PromptGrid } from '@/components/prompt/PromptCard'
@@ -54,6 +56,8 @@ export default function PromptPage() {
 }
 
 function PromptDetail({ prompt }: { prompt: Prompt }) {
+  const { session } = useAuth()
+  const navigate = useNavigate()
   const showSampleSection = Boolean(prompt.sampleOutput?.trim()) && !previewShowsSample(prompt)
 
   return (
@@ -111,6 +115,11 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
             <ShareLinkButton prompt={prompt} />
             <ReportButton prompt={prompt} />
           </div>
+          {session?.isAdmin && (
+            <div className="mt-3">
+              <RemovePromptButton promptId={prompt.id} title={prompt.title} size="sm" onRemoved={() => navigate('/')} />
+            </div>
+          )}
 
           <PromptBox prompt={prompt} />
 
@@ -205,7 +214,7 @@ function DetailMedia({ prompt }: { prompt: Prompt }) {
                 aria-pressed={i === selected}
                 className={cn('h-16 w-20 overflow-hidden rounded-lg border-2 transition-colors', i === selected ? 'border-accent' : 'border-transparent opacity-70 hover:opacity-100')}
               >
-                <img src={image.url} alt="" className="h-full w-full object-cover" />
+                <img src={image.thumbUrl ?? image.url} alt="" className="h-full w-full object-cover" />
               </button>
             ))}
           </div>
@@ -370,7 +379,7 @@ function ReportButton({ prompt }: { prompt: Prompt }) {
                   setNote('')
                   toast({ title: 'Report sent', description: "We'll take a look.", tone: 'info' })
                 },
-                onError: () => toast({ title: "Couldn't send the report", tone: 'error' }),
+                onError: (error) => toast({ title: "Couldn't send the report", description: error.message, tone: 'error' }),
               },
             )
           }}

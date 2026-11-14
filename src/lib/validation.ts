@@ -34,6 +34,10 @@ const imageSchema = z.object({
   role: z.enum(['result', 'input']),
   alt: z.string().max(200),
   bytes: z.number().int().nonnegative(),
+  /** The server's ID for an image the submission already has (live backend). */
+  serverId: z.string().optional(),
+  /** A new image's two files, uploaded on submit (live backend; the server checks them). */
+  files: z.object({ full: z.instanceof(Blob), thumb: z.instanceof(Blob), contentType: z.string() }).optional(),
 })
 
 export const promptDraftSchema = z.object({

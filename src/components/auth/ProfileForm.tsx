@@ -72,7 +72,8 @@ export function ProfileForm({ existing, onDone }: { existing?: CreatorProfile | 
       },
       onError: (error) => {
         const message = error instanceof ApiError ? error.message : 'Something went wrong. Please try again.'
-        if (error instanceof ApiError && error.status === 409) setErrors({ handle: message })
+        if (error instanceof ApiError && error.fields) setErrors({ ...error.fields })
+        else if (error instanceof ApiError && error.status === 409) setErrors({ handle: message })
         else toast({ title: "Couldn't save your profile", description: message, tone: 'error' })
       },
     })

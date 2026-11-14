@@ -17,7 +17,7 @@ export function CardMedia({ prompt, onActivate }: { prompt: Prompt; onActivate?:
     case 'image':
       return (
         <img
-          src={preview.image.url}
+          src={preview.image.thumbUrl ?? preview.image.url}
           alt={preview.image.alt}
           loading="lazy"
           decoding="async"

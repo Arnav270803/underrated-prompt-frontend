@@ -1,0 +1,154 @@
+/** Admin controls used on the review page and the prompt page: remove a prompt, ban or unban a creator. */
+import { Ban, Trash2, UserCheck } from 'lucide-react'
+import { type FormEvent, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { Dialog } from '@/components/ui/Dialog'
+import { inputClass } from '@/components/ui/Field'
+import { useToast } from '@/components/ui/Toast'
+import { cn } from '@/lib/cn'
+import { useRemovePrompt, useSetBan } from '@/lib/hooks/mutations'
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Please try again.')
+
+export function RemovePromptButton({
+  promptId,
+  title,
+  defaultReason = '',
+  onRemoved,
+  size = 'md',
+}: {
+  promptId: string
+  title: string
+  defaultReason?: string
+  onRemoved?: () => void
+  size?: 'sm' | 'md'
+}) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState(defaultReason)
+  const remove = useRemovePrompt()
+  const toast = useToast()
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    remove.mutate(
+      { id: promptId, reason: reason.trim() },
+      {
+        onSuccess: () => {
+          setOpen(false)
+          toast({ title: 'Removed', description: `“${title}” disappears from the site within a minute.`, tone: 'info' })
+          onRemoved?.()
+        },
+        onError: (error) => toast({ title: "Couldn't remove it", description: errorText(error), tone: 'error' }),
+      },
+    )
+  }
+
+  return (
+    <>
+      <Button variant="danger" size={size} onClick={() => setOpen(true)}>
+        <Trash2 className="size-4" aria-hidden /> Remove prompt
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Remove this prompt?"
+        description="It comes off every page within a minute. The creator sees your reason in their submissions."
+      >
+        <form onSubmit={submit} className="space-y-4">
+          <input
+            value={reason}
+            onChange={(e) => setReason(e.target.value.slice(0, 300))}
+            placeholder="Reason (the creator sees this)"
+            required
+            minLength={3}
+            className={cn(inputClass, 'h-10')}
+            autoFocus
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" loading={remove.isPending}>
+              Remove
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  )
+}
+
+export function BanButton({ handle, banned }: { handle: string; banned: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const setBan = useSetBan()
+  const toast = useToast()
+
+  if (banned) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        loading={setBan.isPending}
+        onClick={() =>
+          setBan.mutate(
+            { handle, banned: false },
+            {
+              onSuccess: () => toast({ title: `@${handle} can share again`, tone: 'info' }),
+              onError: (error) => toast({ title: "Couldn't unban", description: errorText(error), tone: 'error' }),
+            },
+          )
+        }
+      >
+        <UserCheck className="size-4" aria-hidden /> Unban @{handle}
+      </Button>
+    )
+  }
+
+  return (
+    <>
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+        <Ban className="size-4" aria-hidden /> Ban @{handle}
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={`Ban @${handle}?`}
+        description="They won't be able to share prompts or upload images. Their published prompts stay up until you remove them."
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            setBan.mutate(
+              { handle, banned: true, reason: reason.trim() },
+              {
+                onSuccess: () => {
+                  setOpen(false)
+                  toast({ title: `@${handle} is banned`, tone: 'info' })
+                },
+                onError: (error) => toast({ title: "Couldn't ban", description: errorText(error), tone: 'error' }),
+              },
+            )
+          }}
+          className="space-y-4"
+        >
+          <input
+            value={reason}
+            onChange={(e) => setReason(e.target.value.slice(0, 300))}
+            placeholder="Reason (for your records)"
+            className={cn(inputClass, 'h-10')}
+            autoFocus
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" loading={setBan.isPending}>
+              Ban
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  )
+}

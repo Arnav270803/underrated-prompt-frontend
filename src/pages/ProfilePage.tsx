@@ -159,6 +159,9 @@ function SubmissionList({ submissions }: { submissions: Submission[] }) {
             {s.status === 'rejected' && s.rejectReason && (
               <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-[#fca5a5]">Reason: {s.rejectReason}</p>
             )}
+            {s.status === 'removed' && s.removedReason && (
+              <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-[#fca5a5]">Removed: {s.removedReason}</p>
+            )}
             {s.status === 'pending' && <p className="mt-2 text-[13px] text-muted">Most reviews happen within a day.</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               {s.status === 'published' && (
@@ -171,6 +174,7 @@ function SubmissionList({ submissions }: { submissions: Submission[] }) {
                   <Pencil className="size-3.5" aria-hidden /> {s.status === 'rejected' ? 'Edit & resubmit' : 'Edit'}
                 </Link>
               )}
+              {s.status !== 'removed' && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -183,6 +187,7 @@ function SubmissionList({ submissions }: { submissions: Submission[] }) {
               >
                 <Trash className="size-3.5" aria-hidden /> {s.status === 'published' ? 'Delete' : 'Withdraw'}
               </Button>
+              )}
             </div>
           </div>
         </li>

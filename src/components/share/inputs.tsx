@@ -3,6 +3,7 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import type { DraftImage, ImageRole, PromptType } from '@/lib/api/types'
 import { LIMITS, PROMPT_TYPES, TOOL_GROUPS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
+import { API_MODE } from '@/lib/config'
 import { formatBytes } from '@/lib/format'
 import { ACCEPTED_IMAGE_TYPES, compressImage } from '@/lib/image'
 import { makeId } from '@/lib/prompt-utils'
@@ -93,7 +94,7 @@ export function TagInput({ value, onChange }: { value: string[]; onChange: (tags
   )
 }
 
-/** Up to 3 images, shrunk to WebP in the browser before "upload". Each is marked Result or Input. */
+/** Up to 3 images, shrunk in the browser (WebP, or JPEG where WebP is unavailable). Each is marked Result or Input. */
 export function ImageUploader({ value, onChange }: { value: DraftImage[]; onChange: (images: DraftImage[]) => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -112,9 +113,27 @@ export function ImageUploader({ value, onChange }: { value: DraftImage[]; onChan
     const added: DraftImage[] = []
     try {
       for (const file of files.slice(0, room)) {
-        // Demo storage is small, so keep images modest; the real upload allows 1600px.
-        const image = await compressImage(file, { maxSide: 1200, maxBytes: 350_000 })
-        added.push({ id: makeId(8), url: image.dataUrl, width: image.width, height: image.height, bytes: image.bytes, role: 'result', alt: '' })
+        if (API_MODE === 'live') {
+          // Two files, both made here: full size for the prompt page, card size for grids. They're uploaded
+          // when the prompt is submitted.
+          const full = await compressImage(file, { maxSide: 1600, maxBytes: 1_400_000 })
+          const thumb = await compressImage(file, { maxSide: 640, maxBytes: 280_000 })
+          if (thumb.blob.type !== full.blob.type) throw new Error('Could not prepare that image. Try a JPG or PNG.')
+          added.push({
+            id: makeId(8),
+            url: full.dataUrl,
+            width: full.width,
+            height: full.height,
+            bytes: full.bytes,
+            role: 'result',
+            alt: '',
+            files: { full: full.blob, thumb: thumb.blob, contentType: full.blob.type },
+          })
+        } else {
+          // Demo storage is small, so keep images modest.
+          const image = await compressImage(file, { maxSide: 1200, maxBytes: 350_000 })
+          added.push({ id: makeId(8), url: image.dataUrl, width: image.width, height: image.height, bytes: image.bytes, role: 'result', alt: '' })
+        }
       }
       if (files.length > room) setError(`Only the first ${room} ${room === 1 ? 'image was' : 'images were'} added. The limit is ${LIMITS.images}.`)
     } catch (e) {

@@ -1,61 +1,74 @@
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite'
 
 /**
  * Content Security Policy, added to index.html in production builds only.
  * (In dev, the React refresh runtime needs an inline script, which this policy would block.)
- * When the real backend is connected, add the Cognito domain to connect-src.
+ * With the live backend it also allows Google sign-in through Cognito and image uploads to S3.
  */
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ')
-
-function contentSecurityPolicy(): Plugin {
+function contentSecurityPolicy(env: Record<string, string>): Plugin {
+  const connect = ["'self'"]
+  const images = ["'self'", 'data:', 'blob:']
+  if (env.VITE_API_MODE === 'live') {
+    // Uploads go straight to the private bucket; review links to private images point there too.
+    const uploads = env.VITE_UPLOADS_ORIGIN || 'https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com'
+    connect.push(uploads)
+    images.push(uploads)
+    if (env.VITE_COGNITO_AUTHORITY) connect.push(new URL(env.VITE_COGNITO_AUTHORITY).origin)
+    if (env.VITE_COGNITO_DOMAIN) connect.push(`https://${env.VITE_COGNITO_DOMAIN}`)
+  }
+  const policy = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    `img-src ${images.join(' ')}`,
+    "font-src 'self'",
+    `connect-src ${connect.join(' ')}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ')
   return {
     name: 'underrated:csp',
     apply: 'build',
     transformIndexHtml() {
-      return [
-        {
-          tag: 'meta',
-          attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP },
-          injectTo: 'head-prepend',
-        },
-      ]
+      return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' }]
     },
   }
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), contentSecurityPolicy()],
-  resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
-  },
-  build: {
-    rolldownOptions: {
-      output: {
-        // Libraries change rarely, so they get their own long-cached files; a deploy only
-        // re-downloads app code. (Motion is left to automatic splitting so its features stay lazy.)
-        codeSplitting: {
-          groups: [
-            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
-            { name: 'router', test: /node_modules[\\/]react-router[\\/]/ },
-            { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/ },
-          ],
+/** With VITE_API_MODE=live, these paths go to the local backend (`npm run dev` in the backend repo). */
+function backendProxy(target: string): Record<string, ProxyOptions> {
+  const paths = ['/api', '/data', '/img', '/og', '/sitemap.xml', '/dev-storage', '/dev-auth', '/dev/publish']
+  return Object.fromEntries(paths.map((path) => [path, { target, changeOrigin: false }]))
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  const proxy = backendProxy(env.BACKEND_URL || 'http://127.0.0.1:8787')
+  return {
+    plugins: [react(), tailwindcss(), contentSecurityPolicy(env)],
+    resolve: {
+      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    },
+    build: {
+      rolldownOptions: {
+        output: {
+          // Libraries change rarely, so they get their own long-cached files; a deploy only
+          // re-downloads app code. (Motion is left to automatic splitting so its features stay lazy.)
+          codeSplitting: {
+            groups: [
+              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+              { name: 'router', test: /node_modules[\\/]react-router[\\/]/ },
+              { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/ },
+            ],
+          },
         },
       },
     },
-  },
-  server: { port: 5173 },
-  preview: { port: 4173 },
+    server: { port: 5173, proxy },
+    preview: { port: 4173, proxy },
+  }
 })

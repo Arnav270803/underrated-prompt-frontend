@@ -15,6 +15,7 @@ import {
   type PromptStats,
   type QueueItem,
   type RankedPrompt,
+  type ReportItem,
   type SearchIndex,
   type Session,
   type SiteStats,
@@ -39,6 +40,7 @@ const KEYS = {
   views: 'up:mock:views',
   presence: 'up:mock:presence',
   reports: 'up:mock:reports',
+  bans: 'up:mock:bans',
 } as const
 
 const RESERVED_HANDLES = new Set([
@@ -51,14 +53,12 @@ const nowIso = () => new Date().toISOString()
 
 /* ---------------------------------------------------------------- session */
 
-let session: Session | null = null
-
-/** Called by the AuthProvider. The real API reads the user from the Cognito token instead. */
-export function setMockSession(next: Session | null): void {
-  session = next
-}
+/** The demo session the AuthProvider keeps in localStorage. (The real API reads the user from the token.) */
+export const DEMO_SESSION_KEY = 'up:demo-session'
+const currentSession = () => readJSON<Session | null>(DEMO_SESSION_KEY, null)
 
 function requireSession(): Session {
+  const session = currentSession()
   if (!session) throw new ApiError('Sign in with Google first.', 401)
   return session
 }
@@ -381,16 +381,16 @@ export const mockApi = {
   /* ---- signed-in creator ---- */
 
   /** GET /api/me */
-  async getMe(): Promise<{ profile: CreatorProfile | null }> {
+  async getMe(): Promise<{ profile: CreatorProfile | null; isAdmin: boolean }> {
     const current = requireSession()
     await wait(80, 180)
     const profile = myProfile(current)
-    return { profile: profile ? stripOwner(profile) : null }
+    return { profile: profile ? stripOwner(profile) : null, isAdmin: current.isAdmin }
   },
 
   async checkHandle(handle: string): Promise<{ available: boolean }> {
     await wait(150, 300)
-    return { available: !handleTaken(handle, session?.userId) }
+    return { available: !handleTaken(handle, currentSession()?.userId) }
   },
 
   /** POST /api/me */
@@ -549,5 +549,67 @@ export const mockApi = {
     stored.rejectReason = reason
     stored.updatedAt = nowIso()
     saveSubmissions(submissions)
+  },
+
+  /** POST /api/admin/prompts/:id/remove. The demo can only remove prompts shared in this browser. */
+  async remove(id: string, reason: string): Promise<void> {
+    requireAdmin()
+    await wait(200, 400)
+    const submissions = loadSubmissions()
+    const stored = submissions.find((s) => s.id === id && s.status === 'published')
+    if (!stored) throw new ApiError('The demo can only remove prompts you shared in this browser.', 409)
+    stored.status = 'removed'
+    stored.removedReason = reason
+    stored.updatedAt = nowIso()
+    saveSubmissions(submissions)
+  },
+
+  /** GET /api/admin/reports */
+  async getReports(): Promise<ReportItem[]> {
+    requireAdmin()
+    await wait(100, 220)
+    const reports = readJSON<Array<{ promptId: string; reason: string; note: string; at: string; id?: string }>>(KEYS.reports, [])
+    const published = allPublished()
+    return reports.flatMap((r, i) => {
+      const prompt = published.find((p) => p.id === r.promptId)
+      if (!prompt) return []
+      return [
+        {
+          id: r.id ?? String(i),
+          reason: r.reason,
+          note: r.note,
+          createdAt: r.at,
+          openReportsOnPrompt: reports.filter((o) => o.promptId === r.promptId).length,
+          prompt: {
+            id: prompt.id,
+            slug: prompt.slug,
+            title: prompt.title,
+            status: 'published' as const,
+            author: { ...prompt.author, banned: readSet(KEYS.bans).has(prompt.author.handle) },
+          },
+        },
+      ]
+    })
+  },
+
+  /** POST /api/admin/reports/:id/resolve */
+  async resolveReport(id: string, _action: 'dismiss' | 'actioned'): Promise<void> {
+    requireAdmin()
+    await wait(100, 220)
+    const reports = readJSON<Array<{ id?: string }>>(KEYS.reports, [])
+    writeJSON(
+      KEYS.reports,
+      reports.filter((r, i) => (r.id ?? String(i)) !== id),
+    )
+  },
+
+  /** POST /api/admin/users/:handle/ban · /unban (the demo only remembers it). */
+  async setBan(handle: string, banned: boolean, _reason = ''): Promise<void> {
+    requireAdmin()
+    await wait(100, 220)
+    const bans = readSet(KEYS.bans)
+    if (banned) bans.add(handle)
+    else bans.delete(handle)
+    saveSet(KEYS.bans, bans)
   },
 }

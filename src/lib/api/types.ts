@@ -1,6 +1,6 @@
 /**
- * Shapes shared between the frontend and the backend.
- * When the backend repo exists, these (and lib/validation.ts) move into a shared package.
+ * The shapes the UI works with. The live client (./live) maps the backend's contract (src/contract, copied
+ * from the backend repo) onto these; the demo (./mock) produces them directly.
  */
 
 export type PromptType =
@@ -22,7 +22,11 @@ export type PromptStatus = 'pending' | 'published' | 'rejected' | 'removed'
 export type ImageRole = 'result' | 'input'
 
 export interface PromptImage {
+  /** The server's image ID (live backend); keeps the image when a submission is edited. */
+  id?: string
   url: string
+  /** Card-size version (live backend). Grids use it when there is one. */
+  thumbUrl?: string
   width: number
   height: number
   /** `input` = the starting image a prompt needs; `result` = what the prompt produced. */
@@ -84,6 +88,8 @@ export interface SiteStats {
   visitors: number
   live: number
   generatedAt: string
+  /** Seconds until the next heartbeat, set by the server (live backend). */
+  next?: number
 }
 
 export interface CreatorProfile {
@@ -103,6 +109,7 @@ export interface CreatorPage {
 export interface Submission extends Prompt {
   status: PromptStatus
   rejectReason?: string
+  removedReason?: string
   createdAt: string
   updatedAt: string
 }
@@ -110,6 +117,10 @@ export interface Submission extends Prompt {
 export interface DraftImage extends PromptImage {
   id: string
   bytes: number
+  /** The server's ID for an image the submission already has (editing). */
+  serverId?: string
+  /** A new image's two files, uploaded when the prompt is submitted (live backend). */
+  files?: { full: Blob; thumb: Blob; contentType: string }
 }
 
 export interface PromptDraft {
@@ -149,14 +160,75 @@ export interface SimilarPrompt {
 export interface QueueItem {
   submission: Submission
   similar: SimilarPrompt[]
+  /** About the author (live backend). */
+  author?: { handle: string; displayName: string; banned: boolean; approvedCount: number }
+}
+
+export interface ReportItem {
+  id: string
+  reason: string
+  note: string
+  createdAt: string
+  /** Open reports on the same prompt, including this one. */
+  openReportsOnPrompt: number
+  prompt: {
+    id: string
+    slug: string
+    title: string
+    status: PromptStatus
+    author: { handle: string; displayName: string; banned: boolean }
+  }
+}
+
+export interface MeResult {
+  profile: CreatorProfile | null
+  isAdmin?: boolean
+  banned?: boolean
+}
+
+/** What the pages call. Two implementations: ./live (the real backend) and ./mock (the in-browser demo). */
+export interface Api {
+  getFeed(args: { sort: SortKey; type: TypeFilter; page: number }): Promise<FeedPage>
+  getTrending(window: TrendWindow): Promise<RankedPrompt[]>
+  getPrompt(id: string): Promise<Prompt>
+  getRelated(id: string): Promise<Prompt[]>
+  getSearchIndex(): Promise<SearchIndex>
+  getSiteStats(): Promise<SiteStats>
+  heartbeat(input: { visitorId: string; viewedPromptIds: string[] }): Promise<SiteStats>
+  like(id: string, visitorId: string): Promise<PromptStats>
+  unlike(id: string, visitorId: string): Promise<PromptStats>
+  recordCopy(id: string, visitorId: string): Promise<PromptStats>
+  report(input: { promptId: string; reason: string; note: string; visitorId: string }): Promise<void>
+  getCreator(handle: string): Promise<CreatorPage>
+  getMe(): Promise<MeResult>
+  checkHandle(handle: string): Promise<{ available: boolean }>
+  createProfile(input: ProfileInput): Promise<CreatorProfile>
+  updateProfile(input: ProfileInput): Promise<CreatorProfile>
+  submitPrompt(draft: PromptDraft): Promise<Submission>
+  updateSubmission(id: string, draft: PromptDraft): Promise<Submission>
+  deleteSubmission(id: string): Promise<void>
+  getMySubmissions(): Promise<Submission[]>
+  getQueue(): Promise<QueueItem[]>
+  approve(id: string): Promise<void>
+  reject(id: string, reason: string): Promise<void>
+  remove(id: string, reason: string): Promise<void>
+  getReports(): Promise<ReportItem[]>
+  resolveReport(id: string, action: 'dismiss' | 'actioned'): Promise<void>
+  setBan(handle: string, banned: boolean, reason?: string): Promise<void>
 }
 
 export class ApiError extends Error {
   readonly status: number
+  /** The backend's error code, e.g. "rate_limited" or "validation". */
+  readonly code?: string
+  /** The first problem per form field, for showing under each input. */
+  readonly fields?: Record<string, string>
 
-  constructor(message: string, status = 400) {
+  constructor(message: string, status = 400, code?: string, fields?: Record<string, string>) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
+    this.fields = fields
   }
 }

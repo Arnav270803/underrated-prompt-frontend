@@ -54,3 +54,7 @@ export function useMySubmissions() {
 export function useAdminQueue(enabled: boolean) {
   return useQuery({ queryKey: qk.queue, queryFn: () => api.getQueue(), enabled })
 }
+
+export function useAdminReports(enabled: boolean) {
+  return useQuery({ queryKey: qk.reports, queryFn: () => api.getReports(), enabled })
+}
