@@ -546,7 +546,8 @@ export const mockApi = {
     const stored = submissions.find((s) => s.id === id)
     if (!stored || stored.status !== 'pending') throw new ApiError('That prompt is no longer waiting for review.', 409)
     stored.status = 'rejected'
-    stored.rejectReason = reason
+    // Optional, as on the real backend.
+    stored.rejectReason = reason.trim() || undefined
     stored.updatedAt = nowIso()
     saveSubmissions(submissions)
   },

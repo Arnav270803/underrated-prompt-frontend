@@ -1,7 +1,8 @@
-import { Bookmark, Layers, LayoutGrid, Plus, TrendingUp, User, type LucideIcon } from 'lucide-react'
+import { Bookmark, Layers, LayoutGrid, Plus, ShieldCheck, TrendingUp, User, type LucideIcon } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 import { LogoMark, Wordmark } from '@/components/brand/Logo'
 import { cn } from '@/lib/cn'
+import { useIsAdmin } from '@/lib/hooks/queries'
 
 export interface NavItem {
   to: string
@@ -18,7 +19,12 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/profile', label: 'Profile', icon: User },
 ]
 
+/** Shown only to the admin (the server says so; it also refuses everyone else on every admin request). */
+export const ADMIN_NAV_ITEM: NavItem = { to: '/admin', label: 'Admin', icon: ShieldCheck }
+
 export function Sidebar() {
+  const { isAdmin } = useIsAdmin()
+  const items = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[228px] flex-col border-r border-[#19191c] bg-ink-2 lg:flex">
       <Link to="/" className="flex items-center gap-[15px] px-[22px] pt-[20px] outline-offset-4" aria-label="Underrated Prompts home">
@@ -29,7 +35,7 @@ export function Sidebar() {
       <div className="min-h-6 flex-1" />
 
       <nav aria-label="Main" className="flex flex-col gap-1 px-4">
-        {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+        {items.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}

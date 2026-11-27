@@ -69,7 +69,7 @@ export default function ProfilePage() {
         totals={totals}
         actions={
           <>
-            {session.isAdmin && (
+            {me.data.isAdmin && (
               <Link to="/admin" className={buttonClass('outline', 'sm')}>
                 <ShieldCheck className="size-4" aria-hidden /> Review queue
               </Link>
@@ -156,13 +156,18 @@ function SubmissionList({ submissions }: { submissions: Submission[] }) {
             </div>
             <p className="mt-1.5 truncate text-[15px] font-semibold">{s.title}</p>
             <p className="truncate text-[13.5px] text-muted">{s.whatItDoes}</p>
-            {s.status === 'rejected' && s.rejectReason && (
-              <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-[#fca5a5]">Reason: {s.rejectReason}</p>
-            )}
+            {s.status === 'rejected' &&
+              (s.rejectReason ? (
+                <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-[#fca5a5]">Reason: {s.rejectReason}</p>
+              ) : (
+                <p className="mt-2 text-[13px] text-muted">It wasn&apos;t approved. You can edit it and send it again.</p>
+              ))}
             {s.status === 'removed' && s.removedReason && (
               <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-[#fca5a5]">Removed: {s.removedReason}</p>
             )}
-            {s.status === 'pending' && <p className="mt-2 text-[13px] text-muted">Most reviews happen within a day.</p>}
+            {s.status === 'pending' && (
+              <p className="mt-2 text-[13px] text-muted">Only you can see it until it&apos;s approved. Most reviews happen within a day.</p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               {s.status === 'published' && (
                 <Link to={promptPath(s)} className={buttonClass('secondary', 'sm')}>

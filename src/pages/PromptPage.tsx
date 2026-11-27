@@ -1,7 +1,6 @@
 import { ArrowLeft, ArrowUpRight, Copy, Eye, Flag, Lightbulb, Link2, Play, SearchX, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { useAuth } from '@/auth/AuthProvider'
 import { RemovePromptButton } from '@/components/admin/moderation'
 import { BookmarkButton, CopyPromptButton, LikeButton } from '@/components/prompt/actions'
 import { HighlightedPrompt, ToolChip, TypeBadge } from '@/components/prompt/bits'
@@ -18,7 +17,7 @@ import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
 import { formatCompact, formatDate, timeAgo } from '@/lib/format'
 import { useReport } from '@/lib/hooks/mutations'
-import { usePrompt, useRelated } from '@/lib/hooks/queries'
+import { useIsAdmin, usePrompt, useRelated } from '@/lib/hooks/queries'
 import { recordView } from '@/lib/presence'
 import { fillVariables, getPreview, idFromSlugParam, parseSampleOutput, previewShowsSample, promptPath } from '@/lib/prompt-utils'
 
@@ -56,7 +55,7 @@ export default function PromptPage() {
 }
 
 function PromptDetail({ prompt }: { prompt: Prompt }) {
-  const { session } = useAuth()
+  const { isAdmin } = useIsAdmin()
   const navigate = useNavigate()
   const showSampleSection = Boolean(prompt.sampleOutput?.trim()) && !previewShowsSample(prompt)
 
@@ -115,7 +114,7 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
             <ShareLinkButton prompt={prompt} />
             <ReportButton prompt={prompt} />
           </div>
-          {session?.isAdmin && (
+          {isAdmin && (
             <div className="mt-3">
               <RemovePromptButton promptId={prompt.id} title={prompt.title} size="sm" onRemoved={() => navigate('/')} />
             </div>

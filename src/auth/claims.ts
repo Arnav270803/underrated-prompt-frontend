@@ -19,7 +19,10 @@ export function isExpired(claims: Record<string, unknown> | null, skewSeconds = 
   return exp * 1000 < Date.now() + skewSeconds * 1000
 }
 
-/** Cognito puts groups in `cognito:groups`. */
+/**
+ * Cognito puts groups in `cognito:groups`. `isAdmin` here is only a hint from the token: what the app shows
+ * comes from the server's answer (useIsAdmin, GET /api/me), and the server checks every admin request itself.
+ */
 export function sessionFromClaims(claims: Record<string, unknown> | null): Session | null {
   if (!claims || typeof claims.sub !== 'string') return null
   const email = typeof claims.email === 'string' ? claims.email : ''

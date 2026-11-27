@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthProvider'
 import { api } from '../api'
-import type { ProfileInput, Prompt, PromptDraft, PromptStats } from '../api/types'
+import type { MeResult, ProfileInput, Prompt, PromptDraft, PromptStats } from '../api/types'
 import { ensurePresence } from '../presence'
 import { getVisitorId } from '../visitor'
 import { qk, PUBLIC_DATA_KEYS } from './keys'
@@ -66,7 +66,8 @@ export function useSaveProfile(mode: 'create' | 'update') {
   return useMutation({
     mutationFn: (input: ProfileInput) => (mode === 'create' ? api.createProfile(input) : api.updateProfile(input)),
     onSuccess: async (profile) => {
-      queryClient.setQueryData(qk.me(session?.userId), { profile })
+      // Keeps isAdmin and banned: only the profile changed.
+      queryClient.setQueryData<MeResult>(qk.me(session?.userId), (prev) => ({ ...prev, profile }))
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.mySubmissions(session?.userId) }),
         refreshPublicData(queryClient),
@@ -102,11 +103,12 @@ export function useDeleteSubmission() {
   })
 }
 
+/** Approve, or reject with an optional reason (the creator sees it when there is one). */
 export function useModerate() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, action, reason }: { id: string; action: 'approve' | 'reject'; reason?: string }) =>
-      action === 'approve' ? api.approve(id) : api.reject(id, reason ?? 'Did not meet the guidelines'),
+      action === 'approve' ? api.approve(id) : api.reject(id, reason?.trim() ?? ''),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.queue }),

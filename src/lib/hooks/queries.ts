@@ -39,7 +39,23 @@ export function useCreator(handle: string) {
 
 export function useMe() {
   const { session } = useAuth()
-  return useQuery({ queryKey: qk.me(session?.userId), queryFn: () => api.getMe(), enabled: Boolean(session) })
+  return useQuery({
+    queryKey: qk.me(session?.userId),
+    queryFn: () => api.getMe(),
+    enabled: Boolean(session),
+    // Read on every page (the admin link); profile edits update it directly.
+    staleTime: 5 * 60_000,
+  })
+}
+
+/**
+ * Is the signed-in user the admin? The server decides (GET /api/me checks its admin list) and checks again on
+ * every admin request; this only chooses what to show. The token's groups are not trusted for it.
+ */
+export function useIsAdmin(): { isAdmin: boolean; checking: boolean } {
+  const { session } = useAuth()
+  const me = useMe()
+  return { isAdmin: Boolean(session) && me.data?.isAdmin === true, checking: Boolean(session) && me.isPending }
 }
 
 export function useMySubmissions() {

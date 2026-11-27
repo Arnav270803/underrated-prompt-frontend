@@ -1,12 +1,15 @@
+import { ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { LogoMark } from '@/components/brand/Logo'
 import { cn } from '@/lib/cn'
+import { useIsAdmin } from '@/lib/hooks/queries'
 import { LiveCounters } from './LiveCounters'
 import { SearchBox } from './SearchBox'
 
 export function TopBar() {
   const [scrolled, setScrolled] = useState(false)
+  const { isAdmin } = useIsAdmin()
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4)
@@ -27,6 +30,18 @@ export function TopBar() {
           <LogoMark className="size-8" />
         </Link>
         <LiveCounters className="text-[14px] lg:text-[15px]" />
+        {/* Phones have no sidebar: the admin's way to the review queue (only the admin sees it). */}
+        {isAdmin && (
+          <Link
+            to="/admin"
+            title="Admin: review queue"
+            className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line-2 px-2.5 text-[13px] font-semibold text-fg-2 transition-colors hover:text-fg lg:hidden"
+          >
+            <ShieldCheck className="size-4 text-accent" aria-hidden />
+            {/* Icon only on the narrowest phones, so it stays on the counters' row. */}
+            <span className="max-[400px]:sr-only">Admin</span>
+          </Link>
+        )}
         <div className="order-last w-full lg:order-none lg:ml-auto lg:w-[518px] lg:max-w-[46%]">
           <SearchBox />
         </div>

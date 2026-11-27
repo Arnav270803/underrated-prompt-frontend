@@ -16,13 +16,15 @@ import { REJECT_REASONS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { timeAgo } from '@/lib/format'
 import { useModerate } from '@/lib/hooks/mutations'
-import { useAdminQueue, useAdminReports } from '@/lib/hooks/queries'
+import { useAdminQueue, useAdminReports, useIsAdmin } from '@/lib/hooks/queries'
 import { promptPath } from '@/lib/prompt-utils'
 
 export default function AdminPage() {
   const { session } = useAuth()
-  const queue = useAdminQueue(Boolean(session?.isAdmin))
-  const reports = useAdminReports(Boolean(session?.isAdmin))
+  // The server's answer (GET /api/me); every admin request is checked again on the server.
+  const { isAdmin, checking } = useIsAdmin()
+  const queue = useAdminQueue(isAdmin)
+  const reports = useAdminReports(isAdmin)
   const [tab, setTab] = useState<'queue' | 'reports'>('queue')
   const [selected, setSelected] = useState(0)
   const [rejecting, setRejecting] = useState<string | null>(null)
@@ -59,7 +61,14 @@ export default function AdminPage() {
   }, [items.length, selected])
 
   if (!session) return <SignInPanel title="Admins only" reason="Sign in with the admin account to review submissions." />
-  if (!session.isAdmin)
+  if (checking)
+    return (
+      <div className="space-y-4 px-1 pt-2" aria-busy="true">
+        <Skeleton className="h-10 w-64 rounded-xl" />
+        <Skeleton className="h-72 rounded-2xl" />
+      </div>
+    )
+  if (!isAdmin)
     return <EmptyState icon={ShieldCheck} title="Admins only">This page is for reviewing submissions.</EmptyState>
 
   return (
@@ -129,7 +138,13 @@ export default function AdminPage() {
                   {
                     onSuccess: () => {
                       setRejecting(null)
-                      toast({ title: 'Rejected', description: 'The creator will see your reason and can resubmit.', tone: 'info' })
+                      toast({
+                        title: 'Rejected',
+                        description: reason
+                          ? 'It stays off the site. The creator sees your reason and can resubmit.'
+                          : 'It stays off the site. The creator sees it was not approved and can resubmit.',
+                        tone: 'info',
+                      })
                     },
                   },
                 )
@@ -160,8 +175,10 @@ interface QueueCardProps {
 
 function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartReject, onCancelReject, onReject }: QueueCardProps) {
   const { submission: s, similar } = item
-  const [reason, setReason] = useState(REJECT_REASONS[0] ?? '')
+  // Both optional: rejecting needs no reason.
+  const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
+  const altTexts = s.images.map((image) => image.alt.trim()).filter(Boolean)
   // Weak overlaps (shared everyday words) are noise; only flag real look-alikes.
   const matches = similar.filter((m) => m.similarity >= 0.3)
   const top = matches[0]
@@ -211,6 +228,24 @@ function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartR
               {s.settings && <span className="font-mono">{s.settings}</span>}
             </p>
           )}
+          {/* Everything else that goes public on approval, so nothing is published unseen. */}
+          {s.sampleOutput && (
+            <div>
+              <p className="text-[12.5px] font-semibold text-muted">Sample output</p>
+              <p className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-inset px-4 py-3 text-[13px] text-fg-2">
+                {s.sampleOutput}
+              </p>
+            </div>
+          )}
+          {s.videoUrl && (
+            <p className="break-all text-[13px] text-muted">
+              Video link:{' '}
+              <a href={s.videoUrl} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-fg-2 underline underline-offset-2">
+                {s.videoUrl}
+              </a>
+            </p>
+          )}
+          {altTexts.length > 0 && <p className="text-[13px] text-muted">Image descriptions: {altTexts.join(' · ')}</p>}
 
           <div className={cn('rounded-xl px-4 py-3 text-[13.5px]', !top ? 'bg-success/10 text-success' : top.similarity > 0.6 ? 'bg-danger/10 text-[#fca5a5]' : 'bg-warning/10 text-warning')}>
             {!top ? (
@@ -240,12 +275,20 @@ function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartR
             <form
               onSubmit={(event) => {
                 event.preventDefault()
-                onReject(note.trim() ? `${reason}. ${note.trim()}` : reason)
+                onReject([reason, note.trim()].filter(Boolean).join('. '))
               }}
               className="space-y-3 rounded-xl border border-line-2 p-4"
             >
-              <p className="text-[14px] font-semibold">Why isn&apos;t it approved? The creator will see this.</p>
-              <select value={reason} onChange={(e) => setReason(e.target.value)} className={cn(inputClass, 'h-10')} autoFocus>
+              <p className="text-[14px] font-semibold">Reject it? It stays off the site.</p>
+              <p className="text-[13px] text-muted">A reason is optional. If you give one, only the creator sees it.</p>
+              <select
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                aria-label="Reason (optional)"
+                className={cn(inputClass, 'h-10')}
+                autoFocus
+              >
+                <option value="">No reason</option>
                 {REJECT_REASONS.map((r) => (
                   <option key={r}>{r}</option>
                 ))}

@@ -13,8 +13,9 @@ import { useToast } from '@/components/ui/Toast'
 import { ApiError, type CreatorProfile, type DraftImage, type Prompt, type PromptType, type Submission } from '@/lib/api'
 import { LIMITS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
+import { AUTH_MODE } from '@/lib/config'
 import { useSubmitPrompt } from '@/lib/hooks/mutations'
-import { useMe, useMySubmissions } from '@/lib/hooks/queries'
+import { useIsAdmin, useMe, useMySubmissions } from '@/lib/hooks/queries'
 import { extractVariables, parseSampleOutput, slugify } from '@/lib/prompt-utils'
 import { fieldErrors, promptDraftSchema, type FieldErrors } from '@/lib/validation'
 
@@ -96,7 +97,7 @@ function EditLoader({ id, profile }: { id: string; profile: CreatorProfile }) {
 }
 
 function ShareForm({ profile, editing }: { profile: CreatorProfile; editing?: Submission }) {
-  const { session } = useAuth()
+  const { isAdmin } = useIsAdmin()
   const [draft, setDraft] = useState<DraftState>(() => (editing ? fromSubmission(editing) : EMPTY))
   const [errors, setErrors] = useState<FieldErrors>({})
   const [done, setDone] = useState<Submission | null>(null)
@@ -194,10 +195,10 @@ function ShareForm({ profile, editing }: { profile: CreatorProfile; editing?: Su
             </Button>
           )}
         </div>
-        {session?.isAdmin && (
+        {isAdmin && (
           <p className="mt-8 inline-flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-3 text-[13.5px] text-muted">
             <ShieldCheck className="size-4 text-accent" aria-hidden />
-            Demo: you&apos;re also the admin.{' '}
+            {AUTH_MODE === 'mock' ? 'Demo: you’re also the admin.' : 'You’re the admin.'}{' '}
             <button type="button" onClick={() => navigate('/admin')} className="font-semibold text-fg underline-offset-2 hover:underline">
               Review it now
             </button>
