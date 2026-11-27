@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthProvider'
+import { ERROR_CODES } from '@/contract/errors'
 import { api } from '../api'
-import type { MeResult, ProfileInput, Prompt, PromptDraft, PromptStats } from '../api/types'
+import { ApiError, type MeResult, type ProfileInput, type Prompt, type PromptDraft, type PromptStats } from '../api/types'
 import { ensurePresence } from '../presence'
 import { getVisitorId } from '../visitor'
 import { qk, PUBLIC_DATA_KEYS } from './keys'
@@ -15,14 +16,27 @@ function refreshPublicData(queryClient: QueryClient) {
   return Promise.all(PUBLIC_DATA_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 }
 
+/**
+ * An anonymous action (like, copy, report): the server only accepts it from a browser it has registered, so
+ * register first if this browser never has, and once more if the server has forgotten it (a data reset).
+ */
+async function asVisitor<T>(queryClient: QueryClient, action: () => Promise<T>): Promise<T> {
+  await ensurePresence(queryClient)
+  try {
+    return await action()
+  } catch (error) {
+    if (!(error instanceof ApiError && error.code === ERROR_CODES.unknownVisitor)) throw error
+    await ensurePresence(queryClient, { again: true })
+    return action()
+  }
+}
+
 /** Like / unlike, one per browser. Updates the count right away and corrects it from the server reply. */
 export function useToggleLike() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ prompt, like }: { prompt: Prompt; like: boolean }) => {
-      await ensurePresence(queryClient)
-      return like ? api.like(prompt.id, getVisitorId()) : api.unlike(prompt.id, getVisitorId())
-    },
+    mutationFn: ({ prompt, like }: { prompt: Prompt; like: boolean }) =>
+      asVisitor(queryClient, () => (like ? api.like(prompt.id, getVisitorId()) : api.unlike(prompt.id, getVisitorId()))),
     onMutate: ({ prompt, like }) => {
       if (like) likedIds.add(prompt.id)
       else likedIds.remove(prompt.id)
@@ -44,8 +58,7 @@ export function useRecordCopy() {
     mutationFn: async (prompt: Prompt) => {
       if (copiedIds.has(prompt.id)) return null
       copiedIds.add(prompt.id)
-      await ensurePresence(queryClient)
-      return api.recordCopy(prompt.id, getVisitorId())
+      return asVisitor(queryClient, () => api.recordCopy(prompt.id, getVisitorId()))
     },
     onSuccess: (stats, prompt) => {
       if (stats) setPromptStats(queryClient, prompt.id, () => stats)
@@ -54,9 +67,10 @@ export function useRecordCopy() {
 }
 
 export function useReport() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { promptId: string; reason: string; note: string }) =>
-      api.report({ ...input, visitorId: getVisitorId() }),
+      asVisitor(queryClient, () => api.report({ ...input, visitorId: getVisitorId() })),
   })
 }
 

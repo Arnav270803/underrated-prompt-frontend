@@ -194,7 +194,8 @@ export interface Api {
   getRelated(id: string): Promise<Prompt[]>
   getSearchIndex(): Promise<SearchIndex>
   getSiteStats(): Promise<SiteStats>
-  heartbeat(input: { visitorId: string; viewedPromptIds: string[] }): Promise<SiteStats>
+  /** `keepalive`: the page is closing; the request must still go out (fetch keepalive). */
+  heartbeat(input: { visitorId: string; viewedPromptIds: string[]; keepalive?: boolean }): Promise<SiteStats>
   like(id: string, visitorId: string): Promise<PromptStats>
   unlike(id: string, visitorId: string): Promise<PromptStats>
   recordCopy(id: string, visitorId: string): Promise<PromptStats>

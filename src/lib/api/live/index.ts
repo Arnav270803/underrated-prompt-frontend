@@ -201,9 +201,17 @@ export const liveApi = {
   },
 
   /** POST /api/presence: registers this browser, reports viewed prompts, returns the counters and the pace. */
-  async heartbeat({ viewedPromptIds }: { visitorId: string; viewedPromptIds: string[] }): Promise<SiteStats> {
+  async heartbeat({
+    viewedPromptIds,
+    keepalive,
+  }: {
+    visitorId: string
+    viewedPromptIds: string[]
+    keepalive?: boolean
+  }): Promise<SiteStats> {
     const reply = await call<{ visitors: number; live: number; next: number }>('POST', '/presence', {
       body: { viewed: viewedPromptIds.slice(0, 20) },
+      keepalive,
     })
     return { ...reply, generatedAt: new Date().toISOString() }
   },

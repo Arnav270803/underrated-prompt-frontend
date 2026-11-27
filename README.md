@@ -54,6 +54,6 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/lib/api/live/` | The client for the real backend: files, API calls, uploads, counters |
 | `src/auth/` | Sign-in: Cognito (Google), the local dev sign-in, or the demo |
 | `src/contract/` | Schemas and types copied from the backend repo |
-| `src/lib/presence.ts` | The Visitors / Live heartbeat |
+| `src/lib/presence.ts` | The Visitors / Live heartbeat: one per browser per interval, shared by its tabs; reloads and clicks send nothing |
 | `src/components/brand/` | The logo; `mark.ts` holds the mark every icon is drawn from |
 | `brand/` | Brand notes and the script that draws the icons and link-preview image |

@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthProvider'
 import { api } from '../api'
 import type { SortKey, TrendWindow, TypeFilter } from '../api/types'
+import { freshestStats } from '../presence'
 import { qk } from './keys'
 
 export function useFeed(sort: SortKey, type: TypeFilter) {
@@ -29,8 +30,13 @@ export function useSearchIndex(enabled = true) {
   return useQuery({ queryKey: qk.searchIndex, queryFn: () => api.getSearchIndex(), enabled, staleTime: 5 * 60_000 })
 }
 
+/** Visitors and Live: the stats file, or this browser's last heartbeat reply when that is newer (e.g. after a reload). */
 export function useSiteStats() {
-  return useQuery({ queryKey: qk.siteStats, queryFn: () => api.getSiteStats(), staleTime: 60_000 })
+  return useQuery({
+    queryKey: qk.siteStats,
+    queryFn: async () => freshestStats(await api.getSiteStats()),
+    staleTime: 60_000,
+  })
 }
 
 export function useCreator(handle: string) {
