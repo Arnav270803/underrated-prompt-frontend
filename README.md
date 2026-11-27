@@ -17,6 +17,7 @@ npm run dev:live   # against the local backend (run `npm run dev` in the backend
 npm run typecheck  # TypeScript
 npm run build      # production build in dist/ (demo mode)
 npm run build:live # production build against the local backend; `npm run preview:live` serves it
+npm run brand      # redraws the icons and link-preview image in public/ from the mark (brand/README.md)
 ```
 
 ## Three ways to run
@@ -54,3 +55,5 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/auth/` | Sign-in: Cognito (Google), the local dev sign-in, or the demo |
 | `src/contract/` | Schemas and types copied from the backend repo |
 | `src/lib/presence.ts` | The Visitors / Live heartbeat |
+| `src/components/brand/` | The logo; `mark.ts` holds the mark every icon is drawn from |
+| `brand/` | Brand notes and the script that draws the icons and link-preview image |

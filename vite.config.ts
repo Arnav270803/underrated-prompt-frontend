@@ -39,6 +39,29 @@ function contentSecurityPolicy(env: Record<string, string>): Plugin {
   }
 }
 
+/**
+ * Link-preview tags that need absolute URLs (the page and its image), added when the build knows the site's
+ * address. The backend's `npm run deploy -- frontend` sets VITE_SITE_URL from the deployed stack.
+ */
+function socialMeta(env: Record<string, string>): Plugin {
+  const site = env.VITE_SITE_URL?.replace(/\/+$/, '')
+  const meta = (attrs: Record<string, string>) => ({ tag: 'meta', attrs, injectTo: 'head' as const })
+  return {
+    name: 'underrated:social-meta',
+    transformIndexHtml() {
+      if (!site) return []
+      return [
+        meta({ property: 'og:url', content: `${site}/` }),
+        meta({ property: 'og:image', content: `${site}/og-image.png` }),
+        meta({ property: 'og:image:width', content: '1200' }),
+        meta({ property: 'og:image:height', content: '630' }),
+        meta({ property: 'og:image:alt', content: 'Underrated Prompts: share and discover creative AI prompts' }),
+        meta({ name: 'twitter:card', content: 'summary_large_image' }),
+      ]
+    },
+  }
+}
+
 /** With VITE_API_MODE=live, these paths go to the local backend (`npm run dev` in the backend repo). */
 function backendProxy(target: string): Record<string, ProxyOptions> {
   const paths = ['/api', '/data', '/img', '/og', '/sitemap.xml', '/dev-storage', '/dev-auth', '/dev/publish']
@@ -49,7 +72,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const proxy = backendProxy(env.BACKEND_URL || 'http://127.0.0.1:8787')
   return {
-    plugins: [react(), tailwindcss(), contentSecurityPolicy(env)],
+    plugins: [react(), tailwindcss(), contentSecurityPolicy(env), socialMeta(env)],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
