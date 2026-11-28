@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { LogoMark } from '@/components/brand/Logo'
+import { FinderButton } from '@/components/finder/Finder'
 import { cn } from '@/lib/cn'
 import { useIsAdmin } from '@/lib/hooks/queries'
 import { LiveCounters } from './LiveCounters'
@@ -42,8 +43,11 @@ export function TopBar() {
             <span className="max-[400px]:sr-only">Admin</span>
           </Link>
         )}
-        <div className="order-last w-full lg:order-none lg:ml-auto lg:w-[518px] lg:max-w-[46%]">
-          <SearchBox />
+        <div className="order-last flex w-full min-w-0 items-center gap-2.5 lg:order-none lg:w-auto lg:flex-1 lg:justify-end">
+          <div className="min-w-0 flex-1 lg:max-w-[518px]">
+            <SearchBox />
+          </div>
+          <FinderButton />
         </div>
       </div>
     </header>

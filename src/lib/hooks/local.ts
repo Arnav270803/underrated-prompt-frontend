@@ -27,6 +27,16 @@ export function useLiked() {
   return { ids, isLiked }
 }
 
+/** Everything this browser has saved, liked and copied (your taste is made from it, here in the browser). */
+export function useSignals(): { saved: string[]; liked: string[]; copied: string[] } {
+  return { saved: useStore(savedStore), liked: useStore(likedStore), copied: useStore(copiedStore) }
+}
+
+/** The same, as one set, for leaving out what this browser already knows. */
+export function knownIds(): Set<string> {
+  return new Set([...savedStore.get(), ...likedStore.get(), ...copiedStore.get()])
+}
+
 export const likedIds = {
   add: (id: string) => likedStore.set((prev) => (prev.includes(id) ? prev : [...prev, id])),
   remove: (id: string) => likedStore.set((prev) => prev.filter((x) => x !== id)),

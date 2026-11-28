@@ -26,6 +26,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: PromptsPage },
       { path: 'trending', lazy: page(() => import('./pages/TrendingPage')) },
+      { path: 'find', lazy: page(() => import('./pages/FindPage')) },
       { path: 'p/:slug', lazy: page(() => import('./pages/PromptPage')) },
       { path: 'u/:handle', lazy: page(() => import('./pages/CreatorPage')) },
       { path: 'skills', lazy: page(() => import('./pages/SkillsPage')) },

@@ -74,7 +74,7 @@ export function SearchBox() {
         }}
         placeholder="Search prompts, creators, or results..."
         aria-label="Search prompts, creators, or results"
-        className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] text-fg outline-none placeholder:text-muted"
+        className="h-full min-w-0 flex-1 text-ellipsis bg-transparent text-[14.5px] text-fg outline-none placeholder:text-muted"
       />
       {value && (
         <button

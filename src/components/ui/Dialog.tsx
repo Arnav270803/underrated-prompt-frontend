@@ -1,6 +1,67 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+
+interface ModalProps {
+  open: boolean
+  onClose: () => void
+  /** What a screen reader calls it. */
+  label: string
+  children: ReactNode
+  className?: string
+}
+
+/** A bare native <dialog>: focus trapping, Escape and the inert background come from the browser. */
+export function Modal({ open, onClose, label, children, className }: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    if (open && !dialog.open) dialog.showModal()
+    if (!open && dialog.open) dialog.close()
+  }, [open])
+
+  // Taken off the page while open: close it first, or the browser won't give the focus back to what opened it.
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    return () => dialog?.close()
+  }, [])
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label={label}
+      onClose={() => {
+        // (The event comes a moment later: ignore it if the dialog has been opened again since.)
+        if (!ref.current?.open) onClose()
+      }}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onClick={(event) => {
+        if (event.target === ref.current) onClose()
+      }}
+      className={cn('m-auto border p-0 text-fg shadow-2xl', className)}
+    >
+      {open && children}
+    </dialog>
+  )
+}
+
+export function CloseButton({ onClick, className }: { onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn('grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-white/5 hover:text-fg', className)}
+      aria-label="Close"
+    >
+      <X className="size-4" />
+    </button>
+  )
+}
 
 interface DialogProps {
   open: boolean
@@ -11,53 +72,25 @@ interface DialogProps {
   className?: string
 }
 
-/** A native <dialog>: focus trapping, Escape and the inert background come from the browser. */
+/** The usual dialog: a title, an optional line under it, a close button and the content. */
 export function Dialog({ open, onClose, title, description, children, className }: DialogProps) {
-  const ref = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }, [open])
-
   return (
-    <dialog
-      ref={ref}
-      aria-label={title}
+    <Modal
+      open={open}
       onClose={onClose}
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-      onClick={(event) => {
-        if (event.target === ref.current) onClose()
-      }}
-      className={cn(
-        'm-auto w-[min(460px,calc(100vw-32px))] rounded-2xl border border-line-2 bg-card p-0 text-fg shadow-2xl',
-        className,
-      )}
+      label={title}
+      className={cn('w-[min(460px,calc(100vw-32px))] rounded-2xl border-line-2 bg-card', className)}
     >
-      {open && (
-        <div className="p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-[18px] font-semibold">{title}</h2>
-              {description && <p className="mt-1 text-[14px] leading-relaxed text-muted">{description}</p>}
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="-mr-2 -mt-1 grid size-8 place-items-center rounded-lg text-muted hover:bg-white/5 hover:text-fg"
-              aria-label="Close"
-            >
-              <X className="size-4" />
-            </button>
+      <div className="p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-[18px] font-semibold">{title}</h2>
+            {description && <p className="mt-1 text-[14px] leading-relaxed text-muted">{description}</p>}
           </div>
-          <div className="mt-5">{children}</div>
+          <CloseButton onClick={onClose} className="-mr-2 -mt-1" />
         </div>
-      )}
-    </dialog>
+        <div className="mt-5">{children}</div>
+      </div>
+    </Modal>
   )
 }

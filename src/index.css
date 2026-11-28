@@ -38,6 +38,10 @@
   --color-danger-surface: #3a1d1d;
   --color-danger-surface-2: #4a2222; /* its hover */
   --color-warning: #fbbf24;
+  /* Icon tints in the finder. */
+  --color-peach: #ffc79c;
+  --color-lilac: #c8b8f5;
+  --color-sky: #6bb8e6;
 
   /* The ember glow. Only the active nav item and the "Share a prompt" button may have it. */
   --shadow-ember: 0 0 0 1px rgb(249 116 36 / 0.16), 0 6px 28px -10px rgb(249 116 36 / 0.5);
