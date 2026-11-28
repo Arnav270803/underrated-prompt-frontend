@@ -26,14 +26,18 @@ export function MobileTabBar() {
                 cn('flex flex-col items-center justify-center gap-1 text-[11px] font-medium', isActive ? 'text-fg' : 'text-muted')
               }
             >
-              {primary ? (
-                <span className="grid size-10 place-items-center rounded-full bg-accent text-accent-ink shadow-[0_6px_20px_-6px_rgb(249_116_36/0.7)]">
-                  <Icon className="size-5" strokeWidth={2.4} aria-hidden />
-                </span>
-              ) : (
-                <Icon className="size-[21px]" strokeWidth={1.8} aria-hidden />
+              {({ isActive }) => (
+                <>
+                  {primary ? (
+                    <span className="grid size-10 place-items-center rounded-full bg-accent text-accent-ink shadow-ember-cta">
+                      <Icon className="size-5" strokeWidth={2.4} aria-hidden />
+                    </span>
+                  ) : (
+                    <Icon className={cn('size-[21px]', isActive && 'text-accent drop-shadow-ember')} strokeWidth={1.8} aria-hidden />
+                  )}
+                  <span className={primary ? 'sr-only' : undefined}>{label}</span>
+                </>
               )}
-              <span className={primary ? 'sr-only' : undefined}>{label}</span>
             </NavLink>
           </li>
         ))}

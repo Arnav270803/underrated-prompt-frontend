@@ -12,7 +12,7 @@ import { normalizeTag } from '@/lib/validation'
 const chip = (active: boolean) =>
   cn(
     'inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13.5px] font-medium transition-colors',
-    active ? 'border-accent/60 bg-accent/10 text-fg' : 'border-line-2 text-fg-2 hover:border-[#3d3e41] hover:text-fg',
+    active ? 'border-accent/60 bg-accent/10 text-fg' : 'border-line-2 text-fg-2 hover:border-line-3 hover:text-fg',
   )
 
 export function TypePicker({ value, onChange, invalid }: { value: PromptType | ''; onChange: (type: PromptType) => void; invalid?: boolean }) {
@@ -71,7 +71,7 @@ export function TagInput({ value, onChange }: { value: string[]; onChange: (tags
   }
 
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-[10px] border border-line-2 bg-[#141517] px-2 py-1.5 focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/15">
+    <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-[10px] border border-line-2 bg-field-2 px-2 py-1.5 focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/15">
       {value.map((tag) => (
         <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-white/[0.07] py-1 pl-2.5 pr-1 text-[13px] text-fg">
           #{tag}
@@ -196,7 +196,7 @@ export function ImageUploader({ value, onChange }: { value: DraftImage[]; onChan
             }}
             className={cn(
               'flex aspect-[11/8] flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-3 text-center transition-colors',
-              dragging ? 'border-accent bg-accent/10' : 'border-line-2 hover:border-[#4a4b4f] hover:bg-white/[0.02]',
+              dragging ? 'border-accent bg-accent/10' : 'border-line-2 hover:border-line-3 hover:bg-white/[0.02]',
             )}
           >
             {busy ? <LoaderCircle className="size-6 animate-spin text-muted" aria-hidden /> : <ImagePlus className="size-6 text-muted" aria-hidden />}

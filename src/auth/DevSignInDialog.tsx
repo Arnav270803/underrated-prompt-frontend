@@ -61,7 +61,7 @@ export function DevSignInDialog({
           <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} className="size-4 accent-accent" />
           Sign in as an admin (can review submissions)
         </label>
-        {error && <p className="text-[13.5px] text-[#fca5a5]">{error}</p>}
+        {error && <p className="text-[13.5px] text-danger-2">{error}</p>}
         <div className="flex gap-2">
           <Button type="submit" variant="primary" loading={busy}>
             Sign in

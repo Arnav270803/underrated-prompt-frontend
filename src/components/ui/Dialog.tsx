@@ -35,7 +35,7 @@ export function Dialog({ open, onClose, title, description, children, className 
         if (event.target === ref.current) onClose()
       }}
       className={cn(
-        'm-auto w-[min(460px,calc(100vw-32px))] rounded-2xl border border-line-2 bg-[#18191b] p-0 text-fg shadow-2xl',
+        'm-auto w-[min(460px,calc(100vw-32px))] rounded-2xl border border-line-2 bg-card p-0 text-fg shadow-2xl',
         className,
       )}
     >

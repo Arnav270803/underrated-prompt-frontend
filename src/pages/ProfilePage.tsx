@@ -158,12 +158,12 @@ function SubmissionList({ submissions }: { submissions: Submission[] }) {
             <p className="truncate text-[13.5px] text-muted">{s.whatItDoes}</p>
             {s.status === 'rejected' &&
               (s.rejectReason ? (
-                <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-[#fca5a5]">Reason: {s.rejectReason}</p>
+                <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger-2">Reason: {s.rejectReason}</p>
               ) : (
                 <p className="mt-2 text-[13px] text-muted">It wasn&apos;t approved. You can edit it and send it again.</p>
               ))}
             {s.status === 'removed' && s.removedReason && (
-              <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-[#fca5a5]">Removed: {s.removedReason}</p>
+              <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger-2">Removed: {s.removedReason}</p>
             )}
             {s.status === 'pending' && (
               <p className="mt-2 text-[13px] text-muted">Only you can see it until it&apos;s approved. Most reviews happen within a day.</p>

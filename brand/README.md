@@ -18,8 +18,12 @@ diagonal; the P stands tallest. It is the site's promise in one shape: the best 
 |---|---|---|
 | Tile, accent | `#F97424` | `--color-accent` |
 | Glyph on the tile | `#1C0E04` | `--color-accent-ink` |
-| Page | `#101213` | `--color-ink` |
-| Text | `#F4F4F5` | `--color-fg` |
+| Page | `#120C08` | `--color-ink` |
+| Text | `#F6F1EA` | `--color-fg` |
+
+The tile and the glyph never change with the theme. The page and text colours are the Ember theme (November 2026);
+`npm run brand` reads them from `src/index.css` for the link-preview image, and `npm test` checks every text colour's
+contrast.
 
 The wordmark is Inter Bold (the site's one font) as live text: `Wordmark` in `src/components/brand/Logo.tsx`.
 

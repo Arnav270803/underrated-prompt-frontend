@@ -58,7 +58,7 @@ export function SearchBox() {
         window.clearTimeout(timer.current)
         commit(value)
       }}
-      className="flex h-[42px] w-full items-center gap-[13px] rounded-[10px] border border-line-2 bg-field px-[15px] transition-colors focus-within:border-[#4a4b4f]"
+      className="flex h-[42px] w-full items-center gap-[13px] rounded-[10px] border border-line-2 bg-field px-[15px] transition-colors focus-within:border-line-3"
     >
       <Search className="size-[19px] shrink-0 text-fg" strokeWidth={2} aria-hidden />
       <input
@@ -74,7 +74,7 @@ export function SearchBox() {
         }}
         placeholder="Search prompts, creators, or results..."
         aria-label="Search prompts, creators, or results"
-        className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] text-fg outline-none placeholder:text-[#9c9ea2]"
+        className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] text-fg outline-none placeholder:text-muted"
       />
       {value && (
         <button

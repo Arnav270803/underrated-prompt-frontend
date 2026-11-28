@@ -55,7 +55,7 @@ export function CopyPromptButton({
       className={cn(
         'inline-flex shrink-0 items-center justify-center font-semibold transition-[background-color,transform] duration-150 active:scale-[0.96] disabled:pointer-events-none',
         variant === 'card'
-          ? 'h-[29px] min-w-[104px] gap-[6px] rounded-full bg-pill px-[11px] text-[11.75px] text-fg hover:bg-[#35363a]'
+          ? 'h-[29px] min-w-[104px] gap-[6px] rounded-full bg-pill px-[11px] text-[11.75px] text-fg hover:bg-pill-2'
           : 'h-11 gap-2 rounded-[11px] bg-accent px-5 text-[15px] text-accent-ink hover:bg-accent-2',
       )}
     >
@@ -86,7 +86,7 @@ export function BookmarkButton({ prompt, withLabel = false, disabled }: { prompt
         'inline-flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none',
         withLabel
           ? cn('h-10 gap-2 rounded-full border px-4 text-[14px] font-semibold', saved ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line-2 text-fg hover:bg-white/[0.04]')
-          : cn('h-[30px] w-[26px] rounded-md', saved ? 'text-accent' : 'text-[#c9cacd] hover:text-white'),
+          : cn('h-[30px] w-[26px] rounded-md', saved ? 'text-accent' : 'text-fg-2 hover:text-fg'),
       )}
     >
       <m.span key={String(saved)} initial={{ scale: saved ? 0.55 : 1 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 14 }} className="grid">

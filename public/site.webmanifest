@@ -4,8 +4,8 @@
   "description": "Share and discover creative AI prompts. The best ones rise to the top.",
   "start_url": "/",
   "display": "browser",
-  "background_color": "#101213",
-  "theme_color": "#101213",
+  "background_color": "#120c08",
+  "theme_color": "#120c08",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },

@@ -7,10 +7,10 @@ type Size = 'sm' | 'md' | 'lg'
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink font-semibold hover:bg-accent-2',
-  secondary: 'bg-pill text-fg font-semibold hover:bg-[#343538]',
-  outline: 'border border-line-2 text-fg font-medium hover:bg-white/[0.04] hover:border-[#3d3e41]',
+  secondary: 'bg-pill text-fg font-semibold hover:bg-pill-2',
+  outline: 'border border-line-2 text-fg font-medium hover:bg-white/[0.04] hover:border-line-3',
   ghost: 'text-fg-2 font-medium hover:bg-white/[0.05] hover:text-fg',
-  danger: 'bg-[#3a1d1d] text-[#fca5a5] font-semibold hover:bg-[#4a2222]',
+  danger: 'bg-danger-surface text-danger-2 font-semibold hover:bg-danger-surface-2',
 }
 
 const SIZES: Record<Size, string> = {

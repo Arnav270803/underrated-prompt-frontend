@@ -254,7 +254,7 @@ function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartR
           )}
           {altTexts.length > 0 && <p className="text-[13px] text-muted">Image descriptions: {altTexts.join(' · ')}</p>}
 
-          <div className={cn('rounded-xl px-4 py-3 text-[13.5px]', !top ? 'bg-success/10 text-success' : top.similarity > 0.6 ? 'bg-danger/10 text-[#fca5a5]' : 'bg-warning/10 text-warning')}>
+          <div className={cn('rounded-xl px-4 py-3 text-[13.5px]', !top ? 'bg-success/10 text-success' : top.similarity > 0.6 ? 'bg-danger/10 text-danger-2' : 'bg-warning/10 text-warning')}>
             {!top ? (
               <span className="inline-flex items-center gap-2">
                 <CircleCheck className="size-4" aria-hidden /> Originality check: looks original

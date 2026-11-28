@@ -100,7 +100,7 @@ export function SortMenu({ sort, onSort }: { sort: SortKey; onSort: (sort: SortK
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.14 }}
-            className="absolute right-0 top-[38px] z-30 w-64 origin-top-right rounded-xl border border-line-2 bg-[#1a1b1d] p-1.5 shadow-[0_18px_50px_-12px_rgb(0_0_0/0.85)]"
+            className="absolute right-0 top-[38px] z-30 w-64 origin-top-right rounded-xl border border-line-2 bg-raised p-1.5 shadow-[0_18px_50px_-12px_rgb(0_0_0/0.85)]"
           >
             {SORTS.map((option) => {
               const Icon = option.icon

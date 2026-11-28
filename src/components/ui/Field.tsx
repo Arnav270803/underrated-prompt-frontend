@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
 export const inputClass =
-  'w-full rounded-[10px] border border-line-2 bg-[#141517] px-3.5 text-[14px] text-fg placeholder:text-faint outline-none transition focus:border-accent/70 focus:ring-2 focus:ring-accent/15 aria-[invalid=true]:border-danger/70'
+  'w-full rounded-[10px] border border-line-2 bg-field-2 px-3.5 text-[14px] text-fg placeholder:text-faint outline-none transition focus:border-accent/70 focus:ring-2 focus:ring-accent/15 aria-[invalid=true]:border-danger/70'
 
 interface FieldProps {
   label: string

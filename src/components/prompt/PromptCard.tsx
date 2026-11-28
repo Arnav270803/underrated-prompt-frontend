@@ -64,7 +64,7 @@ export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCar
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: Math.min(index, 14) * 0.028 }}
       onPointerEnter={warm}
       onFocus={warm}
-      className="group relative flex flex-col overflow-hidden rounded-[10px] border border-line bg-card transition-colors duration-200 hover:border-[#2c2d31] has-[a.card-link:focus-visible]:ring-2 has-[a.card-link:focus-visible]:ring-accent"
+      className="group relative flex flex-col overflow-hidden rounded-[10px] border border-line bg-card transition-colors duration-200 hover:border-line-3 has-[a.card-link:focus-visible]:ring-2 has-[a.card-link:focus-visible]:ring-accent"
     >
       <div className={cn('relative aspect-[11/8] overflow-hidden bg-card-2', interactiveMedia && !inert && 'z-10')}>
         <CardMedia prompt={prompt} onActivate={inert ? undefined : () => navigate(path)} />

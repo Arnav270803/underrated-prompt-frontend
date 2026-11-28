@@ -26,7 +26,7 @@ export function Sidebar() {
   const { isAdmin } = useIsAdmin()
   const items = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[228px] flex-col border-r border-[#19191c] bg-ink-2 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[228px] flex-col border-r border-line/60 bg-ink-2 lg:flex">
       <Link to="/" className="flex items-center gap-[15px] px-[22px] pt-[20px] outline-offset-4" aria-label="Underrated Prompts home">
         <LogoMark className="size-[42px]" />
         <Wordmark />
@@ -42,13 +42,20 @@ export function Sidebar() {
             end={end}
             className={({ isActive }) =>
               cn(
-                'flex h-[44px] items-center gap-[19px] rounded-[10px] px-[17px] text-[16px] transition-colors duration-150',
-                isActive ? 'bg-raised font-semibold text-white' : 'font-medium text-[#dedee0] hover:bg-white/[0.035] hover:text-white',
+                'relative flex h-[44px] items-center gap-[19px] rounded-[10px] px-[17px] text-[16px] transition-[background-color,color,box-shadow] duration-150',
+                // The ember: a warm fill, a soft glow and a lit edge on the page you're on.
+                isActive
+                  ? "bg-accent/[0.09] font-semibold text-fg shadow-ember before:absolute before:inset-y-2 before:-left-4 before:w-[3px] before:rounded-r-full before:bg-accent before:content-['']"
+                  : 'font-medium text-fg-2 hover:bg-white/[0.035] hover:text-fg',
               )
             }
           >
-            <Icon className="size-[22px]" strokeWidth={1.7} aria-hidden />
-            {label}
+            {({ isActive }) => (
+              <>
+                <Icon className={cn('size-[22px]', isActive && 'text-accent')} strokeWidth={1.7} aria-hidden />
+                {label}
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -58,7 +65,7 @@ export function Sidebar() {
       <div className="px-4 pb-[31px]">
         <Link
           to="/share"
-          className="flex h-[47px] items-center justify-center gap-[10px] rounded-[9px] bg-accent text-[16px] font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-2 active:scale-[0.99]"
+          className="flex h-[47px] items-center justify-center gap-[10px] rounded-[9px] bg-accent text-[16px] font-semibold text-accent-ink shadow-ember-cta transition-colors duration-150 hover:bg-accent-2 active:scale-[0.99]"
         >
           <Plus className="size-[20px]" strokeWidth={2.4} aria-hidden />
           Share a prompt

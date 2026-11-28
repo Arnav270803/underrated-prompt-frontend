@@ -2,6 +2,7 @@
  * Draws the icon files and the link-preview image from the mark (src/components/brand/mark.ts) into public/:
  *   favicon.svg, favicon.ico (16, 32 and 48 px), apple-touch-icon.png (180), icon-192.png, icon-512.png,
  *   icon-maskable-512.png and og-image.png (1200×630).
+ * The link-preview image takes its page and text colours from the theme (src/index.css).
  * The PNGs are rendered by headless Edge or Chrome; set BROWSER to its path if neither is found.
  *
  *   npm run brand
@@ -16,6 +17,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = (name) => join(root, 'public', name)
 const work = join(root, 'node_modules', '.cache', 'brand')
 const font = join(root, 'node_modules', '@fontsource-variable', 'inter', 'files', 'inter-latin-wght-normal.woff2')
+
+const theme = readFileSync(join(root, 'src', 'index.css'), 'utf8')
+/** A theme colour, e.g. token('ink'). */
+function token(name) {
+  const value = new RegExp(`--color-${name}: (#[0-9a-f]{6});`, 'i').exec(theme)?.[1]
+  if (!value) throw new Error(`--color-${name} is not defined in src/index.css`)
+  return value
+}
 
 const browser = [
   process.env.BROWSER,
@@ -94,13 +103,13 @@ function ico(images) {
 const ogImage = `<style>
   @font-face { font-family: Inter; src: url("${pathToFileURL(font).href}") format("woff2"); font-weight: 100 900; }
   html, body { margin: 0; }
-  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #101213; color: #f4f4f5; font-family: Inter, sans-serif; }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: ${token('ink')}; color: ${token('fg')}; font-family: Inter, sans-serif; }
   .glow { position: absolute; inset: 0; background: radial-gradient(620px 520px at 980px 360px, rgb(249 116 36 / 0.2), transparent 70%); }
   .glyph { position: absolute; left: 716px; top: 112px; height: 600px; }
   .lockup { position: absolute; left: 80px; top: 70px; display: flex; align-items: center; gap: 18px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
   .lockup svg { width: 60px; height: 60px; }
   h1 { position: absolute; left: 80px; top: 236px; width: 660px; margin: 0; font-size: 62px; line-height: 1.04; font-weight: 700; letter-spacing: -0.035em; }
-  p { position: absolute; left: 80px; top: 420px; margin: 0; font-size: 30px; font-weight: 500; letter-spacing: -0.01em; color: #8f9195; }
+  p { position: absolute; left: 80px; top: 420px; margin: 0; font-size: 30px; font-weight: 500; letter-spacing: -0.01em; color: ${token('muted')}; }
   p b { color: ${MARK.tile}; font-weight: 600; }
 </style>
 <div class="glow"></div>

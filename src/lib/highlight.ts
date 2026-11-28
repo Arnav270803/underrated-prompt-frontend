@@ -76,8 +76,8 @@ export const TOKEN_CLASS: Record<TokenKind, string> = {
   type: 'text-[#6cb6f5]',
   str: 'text-[#f0a35e]',
   num: 'text-[#f0a35e]',
-  com: 'text-[#6b7079] italic',
-  plain: 'text-[#e8e8e8]',
+  com: 'text-faint italic',
+  plain: 'text-fg',
 }
 
 export const LANG_BADGE: Record<string, { label: string; className: string }> = {

@@ -216,7 +216,7 @@ function ShareForm({ profile, editing }: { profile: CreatorProfile; editing?: Su
           Show people what it does: a clear title, the outcome, and an example result. Every prompt is reviewed before it goes live.
         </p>
         {editing?.status === 'rejected' && editing.rejectReason && (
-          <p className="mt-4 inline-flex items-start gap-2 rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-[#fca5a5]">
+          <p className="mt-4 inline-flex items-start gap-2 rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-danger-2">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> Last review: {editing.rejectReason}
           </p>
         )}

@@ -19,7 +19,7 @@ export function TextView({ heading, text, size = 'card' }: { heading: string | n
       )}
       <div
         className={cn(
-          'min-h-0 flex-1 overflow-hidden rounded-[9px] border border-[#25272a] bg-inset text-fg-2',
+          'min-h-0 flex-1 overflow-hidden rounded-[9px] border border-line bg-inset text-fg-2',
           page ? 'space-y-4 p-6 text-[15px] leading-[1.75]' : 'fade-bottom space-y-[9px] px-[16px] py-[14px] text-[13px] leading-[1.72]',
         )}
       >
@@ -42,12 +42,12 @@ export function ChecklistView({ heading, items, size = 'card' }: { heading: stri
       {heading && (
         <p className={cn('truncate font-bold text-fg', page ? 'mb-5 text-[22px]' : 'mb-[14px] text-[17px] leading-6')}>{heading}</p>
       )}
-      <ul className="overflow-hidden rounded-[9px] bg-[#1f1f22]">
+      <ul className="overflow-hidden rounded-[9px] bg-inset">
         {items.map((item, i) => (
           <li
             key={i}
             className={cn(
-              'flex items-center gap-3 border-[#2a2a2d] text-fg-2',
+              'flex items-center gap-3 border-line text-fg-2',
               i > 0 && 'border-t',
               page ? 'px-5 py-3.5 text-[15px]' : 'px-[11px] py-[5px] text-[13px] leading-[18px]',
             )}
@@ -84,9 +84,9 @@ export function CodeView({
   const lines = code.replace(/\s+$/, '').split('\n')
 
   return (
-    <div className={cn('flex h-full flex-col bg-[#1b1d1e]', page ? 'rounded-xl' : '')}>
+    <div className={cn('flex h-full flex-col bg-card-2', page ? 'rounded-xl' : '')}>
       <div className={cn('flex shrink-0 items-center', page ? 'px-4 pt-4' : 'pl-[13px] pt-[12px]')}>
-        <div className={cn('flex h-[30px] flex-1 items-center gap-2 rounded-l-[7px] bg-[#25282d] pl-[10px]', page && 'rounded-[8px]')}>
+        <div className={cn('flex h-[30px] flex-1 items-center gap-2 rounded-l-[7px] bg-raised pl-[10px]', page && 'rounded-[8px]')}>
           {badge && (
             <span className={cn('grid h-[15px] min-w-[15px] place-items-center rounded-[3px] px-[2px] text-[7.5px] font-extrabold tracking-tight', badge.className)}>
               {badge.label}
@@ -105,7 +105,7 @@ export function CodeView({
         <code>
           {lines.map((line, i) => (
             <div key={i} className="flex">
-              <span className={cn('shrink-0 select-none text-right text-[#62666d]', page ? 'mr-5 w-6' : 'mr-[22px] w-3')}>{i + 1}</span>
+              <span className={cn('shrink-0 select-none text-right text-faint', page ? 'mr-5 w-6' : 'mr-[22px] w-3')}>{i + 1}</span>
               <span className="whitespace-pre">
                 {highlightLine(line, family).map((token, j) => (
                   <span key={j} className={TOKEN_CLASS[token.kind]}>
@@ -198,10 +198,10 @@ export function BeforeAfter({
       <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}>
         <img src={page ? before.url : (before.thumbUrl ?? before.url)} alt={before.alt} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       </div>
-      <div className="pointer-events-none absolute inset-y-0 w-[2px] -translate-x-1/2 bg-[#f3ebe4]" style={{ left: `${position}%` }} />
+      <div className="pointer-events-none absolute inset-y-0 w-[2px] -translate-x-1/2 bg-fg" style={{ left: `${position}%` }} />
       <div
         className={cn(
-          'pointer-events-none absolute top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#dcdcdc] text-[#1d1d1d] shadow-[0_2px_10px_rgb(0_0_0/0.45)]',
+          'pointer-events-none absolute top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-fg-2 text-ink shadow-[0_2px_10px_rgb(0_0_0/0.45)]',
           page ? 'size-10' : 'size-[29px]',
         )}
         style={{ left: `${position}%` }}
