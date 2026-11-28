@@ -1,11 +1,15 @@
 import { useCallback } from 'react'
 import { createStore, useStore } from '../storage'
 
+/** A list of prompt IDs, whatever state the stored one is in. */
+const idList = (key: string) =>
+  createStore<string[]>(key, [], (stored) => (Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : []))
+
 /** Saved prompts live in this browser only: no account needed. Newest first. */
-const savedStore = createStore<string[]>('up:saved', [])
+const savedStore = idList('up:saved')
 /** Prompts this browser has liked / copied, so the UI knows without asking the server. */
-const likedStore = createStore<string[]>('up:liked', [])
-const copiedStore = createStore<string[]>('up:copied', [])
+const likedStore = idList('up:liked')
+const copiedStore = idList('up:copied')
 
 export function useSaved() {
   const ids = useStore(savedStore)

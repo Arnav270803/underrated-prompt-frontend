@@ -33,15 +33,19 @@ export interface Store<T> {
   subscribe: (listener: () => void) => () => void
 }
 
-/** A tiny persisted store that keeps every component (and other tabs) in sync. */
-export function createStore<T>(key: string, fallback: T): Store<T> {
-  let value = readJSON<T>(key, fallback)
+/**
+ * A tiny persisted store that keeps every component (and other tabs) in sync. `clean` turns whatever was stored
+ * (an older version's format, a damaged value) into something the app can use.
+ */
+export function createStore<T>(key: string, fallback: T, clean: (stored: unknown) => T = (stored) => stored as T): Store<T> {
+  const read = () => clean(readJSON<unknown>(key, fallback))
+  let value = read()
   const listeners = new Set<() => void>()
   const emit = () => listeners.forEach((listener) => listener())
 
   window.addEventListener('storage', (event) => {
     if (event.key === key) {
-      value = readJSON<T>(key, fallback)
+      value = read()
       emit()
     }
   })

@@ -43,21 +43,25 @@ export function PageHeader({
   description,
   icon: Icon,
   actions,
+  level = 1,
   className,
 }: {
   title: string
   description?: ReactNode
   icon?: LucideIcon
   actions?: ReactNode
+  /** 2 where the page has another heading above it. */
+  level?: 1 | 2
   className?: string
 }) {
+  const Heading = level === 1 ? 'h1' : 'h2'
   return (
     <div className={cn('flex flex-wrap items-end justify-between gap-4 px-1 pb-5 pt-3', className)}>
       <div className="min-w-0">
-        <h1 className="flex items-center gap-2.5 text-[26px] font-semibold tracking-[-0.02em]">
+        <Heading className="flex items-center gap-2.5 text-[26px] font-semibold tracking-[-0.02em]">
           {Icon && <Icon className="size-6 text-accent" strokeWidth={2} aria-hidden />}
           {title}
-        </h1>
+        </Heading>
         {description && <p className="mt-1.5 max-w-2xl text-[14.5px] leading-relaxed text-muted">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
