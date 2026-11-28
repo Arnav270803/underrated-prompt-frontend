@@ -56,8 +56,8 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/lib/api/live/` | The client for the real backend: files, API calls, uploads, counters |
 | `src/auth/` | Sign-in: Cognito (Google), the local dev sign-in, or the demo |
 | `src/contract/` | Schemas and types copied from the backend repo |
-| `src/lib/finder.ts`, `src/components/finder/`, `src/pages/FindPage.tsx` | The prompt finder: three questions, matched in the browser against the search index. Nothing is sent or stored |
-| `src/lib/taste.ts`, `taste-art.ts`, `taste-card.ts`, `src/components/taste/` | Your taste on the Saved page, its picture and the image to share. Nothing leaves the browser |
+| `src/lib/finder.ts`, `src/components/finder/` | The prompt finder: three questions that filter the Prompts grid over the feed files, in the browser. The answers are in the address (`?make=&tool=&time=`) |
+| `src/lib/taste.ts`, `taste-art.ts`, `taste-card.ts`, `src/components/taste/` | Your taste on the Saved page, its picture and the image to share. Made from localStorage alone (`src/lib/hooks/local.ts`): no request, nothing leaves the browser |
 | `src/index.css` | The Ember theme: every colour is a token here. `test/theme.test.ts` checks their contrast |
 | `src/lib/presence.ts` | The Visitors / Live heartbeat: one per browser per interval, shared by its tabs; reloads and clicks send nothing |
 | `src/components/brand/` | The logo; `mark.ts` holds the mark every icon is drawn from |
