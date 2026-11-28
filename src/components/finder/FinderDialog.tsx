@@ -21,7 +21,8 @@ import { CloseButton, Modal } from '@/components/ui/Dialog'
 import { TOOL_GROUPS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { type FinderAnswers, MAKE_BY_ID, MAKE_OPTIONS, type MakeId, TIME_OPTIONS, type TimeId, withAnswers } from '@/lib/finder'
-import { type FinderOpening, useFinderTools, useSurprise } from '@/lib/hooks/finder'
+import type { FinderOpening } from '@/lib/hooks/finder'
+import { useFinderTools, useSurprise } from '@/lib/hooks/finder-dialog'
 
 /** The questions, and the answer each of them skips. */
 const STEPS: Array<{ title: string; answer: keyof FinderAnswers }> = [
