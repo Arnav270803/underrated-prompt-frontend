@@ -13,13 +13,13 @@ export interface PromptInput {
   image?: boolean
   sample?: string
   publishedAt?: string
-  stats?: [likes: number, copies: number, views: number]
+  stats?: [likes: number, copies: number, used: number]
 }
 
 export function prompt(input: PromptInput = {}): Prompt {
   next += 1
   const id = input.id ?? `P${String(next).padStart(9, '0')}`
-  const [likes, copies, views] = input.stats ?? [0, 0, 0]
+  const [likes, copies, used] = input.stats ?? [0, 0, 0]
   return {
     id,
     slug: `prompt-${next}`,
@@ -34,7 +34,7 @@ export function prompt(input: PromptInput = {}): Prompt {
     sampleOutput: input.sample,
     author: { handle: 'tester', displayName: 'Tester' },
     publishedAt: input.publishedAt ?? '2026-11-01T00:00:00.000Z',
-    stats: { likes, copies, views },
+    stats: { likes, copies, impressions: used * 10, used },
   }
 }
 

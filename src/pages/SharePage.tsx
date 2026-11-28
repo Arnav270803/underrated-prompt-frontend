@@ -129,7 +129,7 @@ function ShareForm({ profile, editing }: { profile: CreatorProfile; editing?: Su
       sampleOutput: draft.sampleOutput || undefined,
       author: { handle: profile.handle, displayName: profile.displayName },
       publishedAt: new Date().toISOString(),
-      stats: { likes: 0, copies: 0, views: 0 },
+      stats: { likes: 0, copies: 0, impressions: 0, used: 0 },
     }),
     [draft, variables, profile],
   )

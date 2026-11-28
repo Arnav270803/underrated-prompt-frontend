@@ -17,12 +17,7 @@ interface ErrorBody {
   error?: { code?: string; message?: string; fields?: Record<string, string> }
 }
 
-/** `keepalive`: the request outlives the page (sent while it closes). */
-export async function call<T>(
-  method: string,
-  path: string,
-  options: { body?: unknown; auth?: boolean; keepalive?: boolean } = {},
-): Promise<T> {
+export async function call<T>(method: string, path: string, options: { body?: unknown; auth?: boolean } = {}): Promise<T> {
   const headers: Record<string, string> = { 'X-Visitor-Id': getVisitorId() }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
   if (options.auth) {
@@ -37,7 +32,6 @@ export async function call<T>(
       method,
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      keepalive: options.keepalive,
     })
   } catch {
     throw new ApiError("Can't reach the server. Check your connection and try again.", 0, 'network')
@@ -60,6 +54,27 @@ export async function call<T>(
     throw new ApiError(message, response.status, error?.code, error?.fields)
   }
   return json as T
+}
+
+/**
+ * Sends something without waiting for a reply, even while the page closes. A beacon can't carry headers, so whatever
+ * the server needs (the visitor ID too) is in the body. Returns false if the browser wouldn't send it.
+ */
+export function beacon(path: string, body: unknown): boolean {
+  const url = `/api${path}`
+  const json = JSON.stringify(body)
+  try {
+    if (navigator.sendBeacon(url, new Blob([json], { type: 'application/json' }))) return true
+  } catch {
+    /* no beacons here: the next best thing */
+  }
+  try {
+    const headers = { 'Content-Type': 'application/json' }
+    fetch(url, { method: 'POST', headers, body: json, keepalive: true }).catch(() => undefined)
+    return true
+  } catch {
+    return false
+  }
 }
 
 const files = new Map<string, { at: number; value: Promise<unknown> }>()

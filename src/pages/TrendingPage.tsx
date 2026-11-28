@@ -1,6 +1,7 @@
 import { CloudOff, TrendingUp } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { PromptCard, PromptGridSkeleton } from '@/components/prompt/PromptCard'
+import { StatsToggle } from '@/components/prompt/stats'
 import { EmptyState, Page, PageHeader } from '@/components/ui/misc'
 import type { TrendWindow } from '@/lib/api/types'
 import { TREND_WINDOWS } from '@/lib/catalog'
@@ -18,25 +19,29 @@ export default function TrendingPage() {
       <PageHeader
         icon={TrendingUp}
         title="Trending"
-        description="The prompts people are liking and copying the most right now."
+        description="The prompts people are seeing and using the most right now."
         actions={
-          <div role="tablist" aria-label="Time window" className="flex rounded-full border border-line bg-card p-1">
-            {TREND_WINDOWS.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                role="tab"
-                aria-selected={w.id === window}
-                onClick={() => setParams(w.id === 'week' ? {} : { window: w.id }, { replace: true })}
-                className={cn(
-                  'h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors',
-                  w.id === window ? 'bg-fg text-ink' : 'text-fg-2 hover:text-fg',
-                )}
-              >
-                {w.label}
-              </button>
-            ))}
-          </div>
+          <>
+            {/* After the windows on phones, where they share one line. */}
+            <StatsToggle className="max-sm:order-last" />
+            <div role="tablist" aria-label="Time window" className="flex rounded-full border border-line bg-card p-1">
+              {TREND_WINDOWS.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={w.id === window}
+                  onClick={() => setParams(w.id === 'week' ? {} : { window: w.id }, { replace: true })}
+                  className={cn(
+                    'h-8 rounded-full px-1.5 text-[13px] font-medium transition-colors min-[390px]:px-2 sm:px-3.5',
+                    w.id === window ? 'bg-fg text-ink' : 'text-fg-2 hover:text-fg',
+                  )}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+          </>
         }
       />
       {isPending ? (

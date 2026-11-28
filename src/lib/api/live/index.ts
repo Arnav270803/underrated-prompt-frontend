@@ -38,7 +38,8 @@ import {
   type TrendWindow,
   type TypeFilter,
 } from '../types'
-import { call, forgetFiles, readFile } from './http'
+import type { Events } from '../../event-log'
+import { beacon, call, forgetFiles, readFile } from './http'
 import { addPending, loadStats, statsFor } from './stats'
 
 /* ---------------------------------------------------------------- mapping */
@@ -200,20 +201,15 @@ export const liveApi = {
     return { visitors: file?.visitors ?? 0, live: Math.max(1, file?.live ?? 1), generatedAt: file?.generatedAt ?? new Date().toISOString() }
   },
 
-  /** POST /api/presence: registers this browser, reports viewed prompts, returns the counters and the pace. */
-  async heartbeat({
-    viewedPromptIds,
-    keepalive,
-  }: {
-    visitorId: string
-    viewedPromptIds: string[]
-    keepalive?: boolean
-  }): Promise<SiteStats> {
-    const reply = await call<{ visitors: number; live: number; next: number }>('POST', '/presence', {
-      body: { viewed: viewedPromptIds.slice(0, 20) },
-      keepalive,
-    })
+  /** POST /api/presence: registers this browser, reports what it saw and used, returns the counters and the pace. */
+  async heartbeat({ seen, used }: { visitorId: string } & Events): Promise<SiteStats> {
+    const reply = await call<{ visitors: number; live: number; next: number }>('POST', '/presence', { body: { seen, used } })
     return { ...reply, generatedAt: new Date().toISOString() }
+  },
+
+  /** POST /api/presence (leaving): the same report from a page that is hidden or closing. */
+  async leave({ visitorId, seen, used }: { visitorId: string } & Events): Promise<boolean> {
+    return beacon('/presence', { visitorId, seen, used, leaving: true })
   },
 
   /** PUT /api/prompts/:id/like: one like per browser. */

@@ -53,6 +53,17 @@ export const copiedIds = {
   },
 }
 
+/* ---------------------------------------------------------------- the numbers on cards */
+
+/** Whether cards show their impressions and people used. Off until someone turns it on; then on everywhere. */
+const showStatsStore = createStore<boolean>('up:show-stats', false, (stored) => stored === true)
+
+export function useShowStats(): { shown: boolean; toggle: () => void } {
+  const shown = useStore(showStatsStore)
+  const toggle = useCallback(() => showStatsStore.set((prev) => !prev), [])
+  return { shown, toggle }
+}
+
 /* ---------------------------------------------------------------- what your taste is made from */
 
 /** A prompt this browser did something with: just enough about it for the taste, so that needs nothing from the network. */

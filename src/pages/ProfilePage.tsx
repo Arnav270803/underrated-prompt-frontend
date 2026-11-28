@@ -6,6 +6,7 @@ import { SignInPanel } from '@/components/auth/SignInPanel'
 import { ProfileHeader } from '@/components/profile/ProfileHeader'
 import { MiniThumb, StatusBadge } from '@/components/prompt/bits'
 import { PromptGrid } from '@/components/prompt/PromptCard'
+import { StatsToggle } from '@/components/prompt/stats'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
@@ -124,7 +125,12 @@ export default function ProfilePage() {
 
       {tab === 'published' &&
         (published.length ? (
-          <PromptGrid prompts={published} />
+          <>
+            <div className="flex justify-end px-1">
+              <StatsToggle />
+            </div>
+            <PromptGrid prompts={published} />
+          </>
         ) : (
           <EmptyState icon={Inbox} title="Nothing published yet">
             Once a prompt is approved, it shows up here and on your public page.

@@ -1,6 +1,6 @@
 /**
- * Likes, copies and views come from one small file (data/stats/prompts.json) that the publisher rewrites at
- * most once a minute. Your own like shows at once: it's kept as a pending change on top of the file until
+ * Likes, copies, uses and impressions come from one small file (data/stats/prompts.json) that the publisher rewrites
+ * at most once a minute. Your own like or copy shows at once: it's kept as a pending change on top of the file until
  * the file catches up (or three minutes pass), so the count never jumps back.
  */
 import type { PromptStatsFile } from '@/contract'
@@ -10,7 +10,7 @@ import { readFile } from './http'
 
 const PENDING_KEY = 'up:pending-stats'
 const PENDING_MS = 3 * 60_000
-const ZERO: PromptStats = { likes: 0, copies: 0, views: 0 }
+const ZERO: PromptStats = { likes: 0, copies: 0, impressions: 0, used: 0 }
 
 type Counter = 'likes' | 'copies'
 
@@ -27,7 +27,10 @@ let file: PromptStatsFile | null = null
 
 function fileStats(id: string): PromptStats {
   const row = file?.prompts[id]
-  return row ? { likes: row[0], copies: row[1], views: row[2] } : { ...ZERO }
+  if (!row) return { ...ZERO }
+  // (A file from before impressions were counted has none.)
+  const [likes, copies, used, impressions = 0] = row as [number, number, number, number?]
+  return { likes, copies, impressions, used }
 }
 
 function readPending(): PendingMap {

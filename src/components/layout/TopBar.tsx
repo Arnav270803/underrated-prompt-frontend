@@ -20,6 +20,7 @@ export function TopBar() {
 
   return (
     <header
+      data-bar="top"
       className={cn(
         'sticky top-0 z-30 border-b bg-ink/85 backdrop-blur-md transition-colors duration-200',
         scrolled ? 'border-line' : 'border-transparent',

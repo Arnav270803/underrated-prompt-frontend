@@ -2,6 +2,7 @@ import { Check, ChevronDown, Search } from 'lucide-react'
 import { AnimatePresence, m } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { FinderChip } from '@/components/finder/Finder'
+import { StatsToggle } from '@/components/prompt/stats'
 import type { SortKey, TypeFilter } from '@/lib/api/types'
 import { PROMPT_TYPES, SORT_BY_ID, SORTS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
@@ -22,15 +23,17 @@ interface FilterBarProps {
 const CHIPS: Array<{ id: TypeFilter; label: string }> = [{ id: 'all', label: 'All' }, ...PROMPT_TYPES.map(({ id, label }) => ({ id, label }))]
 
 /**
- * The slim row above the grid: type chips on the left, the finder and the sort menu on the right. On phones the
- * finder's chip comes first in the row and scrolls with it, so it doesn't take the types' room.
+ * The slim row above the grid: type chips on the left; the finder, the cards' numbers and the sort menu on the right.
+ * On phones the finder's chip and the numbers' toggle come first in the row and scroll with it, so they don't take
+ * the types' room.
  */
 export function FilterBar({ type, sort, searching, answers, onType, onSort, onFinder, onClearFinder }: FilterBarProps) {
   const finder = { answers, onOpen: onFinder, onClear: onClearFinder }
   return (
-    <div className="flex items-center gap-3 pb-[11px]">
+    <div className="flex items-center gap-2 pb-[11px] sm:gap-3">
       <div className="no-scrollbar fade-right -mx-1 -my-1 flex min-w-0 flex-1 items-center gap-[6px] overflow-x-auto py-1 pl-1 pr-[22px]">
         <FinderChip {...finder} className="lg:hidden" />
+        <StatsToggle className="sm:hidden" />
         <div role="tablist" aria-label="Prompt type" className="flex items-center gap-[6px]">
           {CHIPS.map((chip) => {
             const active = chip.id === type
@@ -57,6 +60,7 @@ export function FilterBar({ type, sort, searching, answers, onType, onSort, onFi
         </div>
       </div>
       <FinderChip {...finder} className="max-lg:hidden" />
+      <StatsToggle className="max-sm:hidden" />
       {searching ? (
         <span className="flex h-[31px] shrink-0 items-center gap-2 rounded-full border border-line px-3 text-[13px] font-medium text-muted">
           <Search className="size-[14px]" aria-hidden />

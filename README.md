@@ -16,7 +16,7 @@ npm run dev:live   # against the local backend (run `npm run dev` in the backend
 ```bash
 npm run check      # TypeScript, then the tests
 npm run typecheck  # TypeScript
-npm test           # the theme's contrast, the finder, the taste (Node's own test runner, test/)
+npm test           # the theme's contrast, the finder, the taste, what counts as seen and used (Node's own test runner, test/)
 npm run build      # production build in dist/ (demo mode)
 npm run build:live # production build against the local backend; `npm run preview:live` serves it
 npm run brand      # redraws the icons and link-preview image in public/ from the mark (brand/README.md)
@@ -49,7 +49,7 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | Path | What |
 |---|---|
 | `src/pages/` | One file per page (Prompts, Trending, prompt detail, Saved, Skills, Profile, Share, Admin…) |
-| `src/components/prompt/` | Prompt cards and their previews (image, before/after, code, checklist, text) |
+| `src/components/prompt/` | Prompt cards and their previews (image, before/after, code, checklist, text); `stats.tsx`: impressions and people used, and the Show stats toggle |
 | `src/components/layout/` | Sidebar, top bar with the Live/Visitors counters and search, mobile tab bar |
 | `src/lib/catalog.ts` | Editable lists: prompt types, "works with" tools, sort orders, limits |
 | `src/lib/validation.ts` | Zod rules for the share form and profiles |
@@ -59,6 +59,7 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/lib/finder.ts`, `src/components/finder/` | The prompt finder: three questions that filter the Prompts grid over the feed files, in the browser. The answers are in the address (`?make=&tool=&time=`) |
 | `src/lib/taste.ts`, `taste-art.ts`, `taste-card.ts`, `src/components/taste/` | Your taste on the Saved page, its picture and the image to share. Made from localStorage alone (`src/lib/hooks/local.ts`): no request, nothing leaves the browser |
 | `src/index.css` | The Ember theme: every colour is a token here. `test/theme.test.ts` checks their contrast |
-| `src/lib/presence.ts` | The Visitors / Live heartbeat: one per browser per interval, shared by its tabs; reloads and clicks send nothing |
+| `src/lib/presence.ts` | The Visitors / Live heartbeat: one per browser per interval, shared by its tabs; reloads and clicks send nothing. It carries impressions and uses; a page that is hidden or closes sends the rest as a beacon |
+| `src/lib/impressions.ts`, `dwell.ts`, `event-log.ts`, `metrics.ts` | Impressions (a card half on screen for a second) and uses (opened, copied, opened in an AI tool), each once per browser per prompt per day. For any published item: `useImpression(id)` on its card, `recordUsed(id)` when it's used |
 | `src/components/brand/` | The logo; `mark.ts` holds the mark every icon is drawn from |
 | `brand/` | Brand notes and the script that draws the icons and link-preview image |

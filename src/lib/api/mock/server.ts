@@ -25,6 +25,7 @@ import {
   type TypeFilter,
 } from '../types'
 import { LIMITS } from '../../catalog'
+import type { Events } from '../../event-log'
 import { extractVariables, makeId, normalizeForDuplicateCheck, slugify } from '../../prompt-utils'
 import { readJSON, writeJSON } from '../../storage'
 import { SEED_CREATORS, SEED_PROMPTS } from './seed'
@@ -37,7 +38,8 @@ const KEYS = {
   profiles: 'up:mock:profiles',
   likes: 'up:mock:likes',
   copies: 'up:mock:copies',
-  views: 'up:mock:views',
+  seen: 'up:mock:seen',
+  used: 'up:mock:used',
   presence: 'up:mock:presence',
   reports: 'up:mock:reports',
   bans: 'up:mock:bans',
@@ -103,11 +105,12 @@ function toPublicPrompt(stored: StoredSubmission): Prompt {
   return prompt
 }
 
-/** Every published prompt with this browser's own likes/copies/views added on top of the seed numbers. */
+/** Every published prompt with this browser's own likes, copies, uses and impressions added to the seed numbers. */
 function allPublished(): Prompt[] {
   const likes = readSet(KEYS.likes)
   const copies = readSet(KEYS.copies)
-  const views = readSet(KEYS.views)
+  const seen = readSet(KEYS.seen)
+  const used = readSet(KEYS.used)
   const fromUsers = loadSubmissions()
     .filter((s) => s.status === 'published')
     .map(toPublicPrompt)
@@ -116,7 +119,8 @@ function allPublished(): Prompt[] {
     stats: {
       likes: p.stats.likes + (likes.has(p.id) ? 1 : 0),
       copies: p.stats.copies + (copies.has(p.id) ? 1 : 0),
-      views: p.stats.views + (views.has(p.id) ? 1 : 0),
+      impressions: p.stats.impressions + (seen.has(p.id) ? 1 : 0),
+      used: p.stats.used + (used.has(p.id) ? 1 : 0),
     },
   }))
 }
@@ -130,13 +134,14 @@ function findPublished(id: string): Prompt {
 /* ---------------------------------------------------------------- ranking (the backend will do this in SQL) */
 
 const hoursSince = (iso: string, now: number) => Math.max(0, (now - Date.parse(iso)) / 3_600_000)
-const engagement = (p: Prompt) => p.stats.likes + 2 * p.stats.copies
+/** As the backend's publisher (src/core/ranking.ts): an impression is worth 1, a use 50. */
+const points = (p: Prompt) => p.stats.impressions + 50 * p.stats.used
 
 const SCORERS: Record<SortKey, (p: Prompt, now: number) => number> = {
-  // As the backend's publisher (src/core/ranking.ts): views + 3 × likes + 6 × copies.
-  popular: (p) => p.stats.views + 3 * p.stats.likes + 6 * p.stats.copies,
-  trending: (p, now) => engagement(p) / Math.pow(hoursSince(p.publishedAt, now) + 2, 1.3),
-  underrated: (p) => (engagement(p) + 1) / (p.stats.views + 120),
+  popular: (p) => points(p) + 150 * p.stats.likes,
+  // The demo has no daily history, so a prompt's age stands in for it.
+  trending: (p, now) => points(p) / Math.pow(hoursSince(p.publishedAt, now) + 2, 1.3),
+  underrated: (p) => (p.stats.likes + 2 * p.stats.copies + 1) / (Math.max(p.stats.impressions, p.stats.used) + 120),
   copied: (p) => p.stats.copies,
   top: (p) => p.stats.likes,
   new: (p) => Date.parse(p.publishedAt),
@@ -161,8 +166,8 @@ function jitter(seed: string): number {
 }
 
 function windowScore(p: Prompt, window: TrendWindow, now: number): number {
-  if (window === 'all') return engagement(p)
-  return engagement(p) * Math.exp(-hoursSince(p.publishedAt, now) / WINDOW_HOURS[window]) * jitter(p.id + window)
+  if (window === 'all') return points(p)
+  return points(p) * Math.exp(-hoursSince(p.publishedAt, now) / WINDOW_HOURS[window]) * jitter(p.id + window)
 }
 
 /* ---------------------------------------------------------------- presence (visitors + live) */
@@ -189,6 +194,16 @@ function tick(state: PresenceState, now: number) {
 }
 
 const statsOf = (state: PresenceState): SiteStats => ({ visitors: state.visitors, live: state.live, generatedAt: nowIso() })
+
+/** This browser's impressions and uses: each prompt once. */
+function recordEvents({ seen, used }: Events) {
+  for (const [key, ids] of [
+    [KEYS.seen, seen],
+    [KEYS.used, used],
+  ] as const) {
+    if (ids.length) saveSet(key, new Set([...readSet(key), ...ids]))
+  }
+}
 
 /* ---------------------------------------------------------------- helpers for creators */
 
@@ -307,8 +322,8 @@ export const mockApi = {
     return statsOf(state)
   },
 
-  /** POST /api/presence — the once-a-minute heartbeat. Also records prompt views. */
-  async heartbeat({ visitorId, viewedPromptIds }: { visitorId: string; viewedPromptIds: string[] }): Promise<SiteStats> {
+  /** POST /api/presence — the once-a-minute heartbeat. Also records what was seen and used. */
+  async heartbeat({ visitorId, ...events }: { visitorId: string } & Events): Promise<SiteStats> {
     await wait(60, 160)
     const state = readPresence()
     tick(state, Date.now())
@@ -317,12 +332,14 @@ export const mockApi = {
       state.visitors += 1
     }
     writeJSON(KEYS.presence, state)
-    if (viewedPromptIds.length) {
-      const views = readSet(KEYS.views)
-      viewedPromptIds.forEach((id) => views.add(id))
-      saveSet(KEYS.views, views)
-    }
+    recordEvents(events)
     return statsOf(state)
+  },
+
+  /** POST /api/presence (leaving) — the last report of a page that is hidden or closing. */
+  async leave({ seen, used }: { visitorId: string } & Events): Promise<boolean> {
+    recordEvents({ seen, used })
+    return true
   },
 
   /** PUT /api/prompts/:id/like — one like per browser. */
@@ -350,6 +367,7 @@ export const mockApi = {
     const copies = readSet(KEYS.copies)
     copies.add(id)
     saveSet(KEYS.copies, copies)
+    recordEvents({ seen: [], used: [id] })
     return findPublished(id).stats
   },
 
@@ -461,7 +479,7 @@ export const mockApi = {
       images: [],
       author: { handle: profile.handle, displayName: profile.displayName },
       publishedAt: time,
-      stats: { likes: 0, copies: 0, views: 0 },
+      stats: { likes: 0, copies: 0, impressions: 0, used: 0 },
       status: 'pending',
       createdAt: time,
       updatedAt: time,

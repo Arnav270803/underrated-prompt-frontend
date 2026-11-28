@@ -1,6 +1,7 @@
 import { Bookmark, CloudOff } from 'lucide-react'
 import { Link } from 'react-router'
 import { PromptGrid, PromptGridSkeleton } from '@/components/prompt/PromptCard'
+import { StatsToggle } from '@/components/prompt/stats'
 import { TastePanel } from '@/components/taste/TastePanel'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, PageHeader } from '@/components/ui/misc'
@@ -24,6 +25,7 @@ export default function SavedPage() {
         icon={Bookmark}
         title="Saved"
         description="Prompts you bookmarked. They stay in this browser, no account needed."
+        actions={prompts.length > 0 && <StatsToggle />}
       />
       {ids.length === 0 ? (
         <EmptyState

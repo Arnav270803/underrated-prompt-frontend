@@ -15,7 +15,7 @@ import { useSearch } from '@/lib/hooks/search'
 
 const parseType = (value: string | null): TypeFilter =>
   PROMPT_TYPES.some((t) => t.id === value) ? (value as TypeFilter) : 'all'
-/** All (and each type) defaults to Popular: every published prompt, most viewed, liked and copied first. */
+/** All (and each type) defaults to Popular: every published prompt, most seen, used and liked first. */
 const parseSort = (value: string | null): SortKey => (SORTS.some((s) => s.id === value) ? (value as SortKey) : DEFAULT_SORT)
 
 export default function PromptsPage() {

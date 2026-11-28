@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Copy, Eye, Flag, Lightbulb, Link2, Play, SearchX, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Copy, Flag, Lightbulb, Link2, Play, SearchX, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { RemovePromptButton } from '@/components/admin/moderation'
@@ -6,6 +6,7 @@ import { BookmarkButton, CopyPromptButton, LikeButton } from '@/components/promp
 import { HighlightedPrompt, ToolChip, TypeBadge } from '@/components/prompt/bits'
 import { PromptGrid } from '@/components/prompt/PromptCard'
 import { BeforeAfter, ChecklistView, CodeView, TextView } from '@/components/prompt/previews'
+import { PageStats, StatsToggle } from '@/components/prompt/stats'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { inputClass } from '@/components/ui/Field'
@@ -15,11 +16,11 @@ import type { Prompt } from '@/lib/api/types'
 import { OPEN_IN, REPORT_REASONS } from '@/lib/catalog'
 import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
-import { formatCompact, formatDate, timeAgo } from '@/lib/format'
+import { formatDate, timeAgo } from '@/lib/format'
 import { notePrompt } from '@/lib/hooks/local'
 import { useReport } from '@/lib/hooks/mutations'
 import { useIsAdmin, usePrompt, useRelated } from '@/lib/hooks/queries'
-import { recordView } from '@/lib/presence'
+import { recordUsed } from '@/lib/metrics'
 import { fillVariables, getPreview, idFromSlugParam, parseSampleOutput, previewShowsSample, promptPath } from '@/lib/prompt-utils'
 
 export default function PromptPage() {
@@ -30,7 +31,7 @@ export default function PromptPage() {
 
   useEffect(() => {
     if (!prompt) return
-    recordView(prompt.id)
+    recordUsed(prompt.id)
     notePrompt(prompt, 'opened')
     // Old links keep working if the title changed; show the current URL.
     const canonical = promptPath(prompt)
@@ -98,16 +99,7 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
                 </span>
               </span>
             </Link>
-            <dl className="flex items-center gap-4 text-[13px] text-muted">
-              <div className="flex items-center gap-1.5" title="Times copied">
-                <dt><Copy className="size-4" aria-label="Copies" /></dt>
-                <dd className="tabular-nums">{formatCompact(prompt.stats.copies)}</dd>
-              </div>
-              <div className="flex items-center gap-1.5" title="Views">
-                <dt><Eye className="size-4" aria-label="Views" /></dt>
-                <dd className="tabular-nums">{formatCompact(prompt.stats.views)}</dd>
-              </div>
-            </dl>
+            <PageStats stats={prompt.stats} more={[{ label: 'Copies', value: prompt.stats.copies, icon: Copy }]} />
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -303,7 +295,10 @@ function PromptBox({ prompt }: { prompt: Prompt }) {
             href={target.url(filled)}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => notePrompt(prompt, 'used')}
+            onClick={() => {
+              recordUsed(prompt.id)
+              notePrompt(prompt, 'used')
+            }}
             className={buttonClass('outline', 'md', 'h-11 rounded-[11px]')}
           >
             Open in {target.label}
@@ -422,7 +417,10 @@ function Related({ id }: { id: string }) {
   if (!data?.length) return null
   return (
     <section aria-label="Related prompts" className="mt-16">
-      <h2 className="mb-4 px-1 text-[20px] font-semibold tracking-[-0.01em]">More like this</h2>
+      <div className="mb-4 flex items-center justify-between gap-3 px-1">
+        <h2 className="text-[20px] font-semibold tracking-[-0.01em]">More like this</h2>
+        <StatsToggle />
+      </div>
       <PromptGrid prompts={data} />
     </section>
   )

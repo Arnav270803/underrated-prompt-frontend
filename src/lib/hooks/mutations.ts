@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { ERROR_CODES } from '@/contract/errors'
 import { api } from '../api'
 import { ApiError, type MeResult, type ProfileInput, type Prompt, type PromptDraft, type PromptStats } from '../api/types'
+import { recordUsed } from '../metrics'
 import { ensurePresence } from '../presence'
 import { getVisitorId } from '../visitor'
 import { qk, PUBLIC_DATA_KEYS } from './keys'
@@ -65,11 +66,12 @@ export function useToggleLike() {
   })
 }
 
-/** Copies count once per browser per prompt. */
+/** Copies count once per browser per prompt. Each is a use as well, which counts again another day. */
 export function useRecordCopy() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (prompt: Prompt) => {
+      recordUsed(prompt.id)
       if (copiedIds.has(prompt.id)) return null
       copiedIds.add(prompt)
       return asVisitor(queryClient, () => api.recordCopy(prompt.id, getVisitorId()))

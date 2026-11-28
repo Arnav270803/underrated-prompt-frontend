@@ -5,9 +5,12 @@ import type { Prompt } from '@/lib/api/types'
 import { TYPE_BY_ID } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { qk } from '@/lib/hooks/keys'
+import { useShowStats } from '@/lib/hooks/local'
+import { useImpression } from '@/lib/impressions'
 import { getPreview, promptPath } from '@/lib/prompt-utils'
 import { BookmarkButton, CopyPromptButton } from './actions'
 import { BeforeAfter, ChecklistView, CodeView, TextView } from './previews'
+import { CardStats } from './stats'
 
 const preloadPromptPage = () => import('@/pages/PromptPage')
 
@@ -47,6 +50,9 @@ interface PromptCardProps {
 export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCardProps) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const { shown: statsShown } = useShowStats()
+  // A preview (the share form, the review queue) isn't a published prompt's card: nothing is counted.
+  const ref = useImpression<HTMLElement>(inert ? null : prompt.id)
   const path = promptPath(prompt)
   const interactiveMedia = getPreview(prompt).kind === 'beforeAfter'
 
@@ -59,6 +65,7 @@ export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCar
 
   return (
     <m.article
+      ref={ref}
       initial={inert ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: Math.min(index, 14) * 0.028 }}
@@ -103,6 +110,7 @@ export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCar
             <BookmarkButton prompt={prompt} disabled={inert} />
           </div>
         </div>
+        {statsShown && !inert && <CardStats stats={prompt.stats} onOpen={() => navigate(path)} />}
       </div>
       <span className="sr-only">{TYPE_BY_ID[prompt.type].long}</span>
     </m.article>
@@ -120,6 +128,7 @@ export function PromptGrid({ prompts, ranked = false, className }: { prompts: Pr
 }
 
 export function PromptGridSkeleton({ count = 10 }: { count?: number }) {
+  const { shown: statsShown } = useShowStats()
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-[11px] gap-y-[15px]" aria-hidden>
       {Array.from({ length: count }, (_, i) => (
@@ -131,6 +140,7 @@ export function PromptGridSkeleton({ count = 10 }: { count?: number }) {
               <div className="h-3 w-20 animate-pulse rounded bg-white/[0.05]" />
               <div className="h-[29px] w-[108px] animate-pulse rounded-full bg-white/[0.05]" />
             </div>
+            {statsShown && <div className="h-3 w-24 animate-pulse rounded bg-white/[0.05]" />}
           </div>
         </div>
       ))}

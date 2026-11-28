@@ -1,14 +1,15 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { CONTENT_LIMITS } from '@/contract/limits'
-import { PROMPT_ID_PATTERN } from '@/contract/text'
 import { ApiError, api, type SiteStats } from './api'
 import { qk } from './hooks/keys'
+import { eventsSent, eventsWaiting, nextEvents, putBackEvents, takeEvents, whenFull } from './metrics'
 import { readJSON, writeJSON } from './storage'
 import { getVisitorId } from './visitor'
 
 /**
- * Visitors / Live counters (docs/ARCHITECTURE.md §4.6 in the backend repo).
+ * Visitors / Live counters, and how impressions and uses reach the server (docs/ARCHITECTURE.md §4.6 and §4.7 in the
+ * backend repo).
  *
  * Each browser is one visitor, counted the first time the server hears from it. To keep that cheap, a browser
  * sends at most one heartbeat per interval, however many tabs it has open and however often it reloads:
@@ -16,20 +17,23 @@ import { getVisitorId } from './visitor'
  *    every tab through localStorage. A reload, another tab or a click sends nothing until the interval is up, and
  *    then only one tab sends it (Web Locks, where the browser has them).
  *  - The first heartbeat goes out once a tab has been visible for ~3 s (skips bounces and prerendering).
- *  - Hidden tabs send nothing.
- *  - Prompt pages viewed since the last heartbeat ride along. They wait in localStorage, so a reload or a closed
- *    tab doesn't lose them; leaving the site sends them, unless a heartbeat went out moments ago.
+ *  - Hidden tabs send nothing, except what was still waiting when they were hidden (below).
+ *  - Impressions and uses (src/lib/metrics.ts) ride along, at most a batch at a time. They wait in localStorage, so a
+ *    reload or a closed tab doesn't lose them. A full batch sends the heartbeat early. A page that is hidden or
+ *    closes sends what is waiting as a beacon, which isn't a heartbeat: it doesn't make the browser live.
  */
 const FIRST_BEAT_DELAY = 3_000
 const DEFAULT_INTERVAL = 60
 const MIN_INTERVAL = 20
 const MAX_INTERVAL = 600
-/** The server ignores a browser's heartbeats closer together than this (backend RATE_LIMITS.heartbeatMinSeconds). */
-const SERVER_MIN_GAP = 20_000
-const MAX_QUEUED_VIEWS = 100
+/** Impressions and uses in one request (the server refuses more). */
+const BATCH = CONTENT_LIMITS.eventsPerBatch
+/** With a full batch waiting the next heartbeat goes out early, but not this soon after the last one. */
+const EARLY_GAP = 5_000
+/** Beacons a page sends at most when it's hidden or closes. One is nearly always enough: full batches are sent early. */
+const MAX_BEACONS = 4
 
 const BEAT_KEY = 'up:beat'
-const VIEWS_KEY = 'up:views'
 const LOCK_NAME = 'up:heartbeat'
 
 /** The last heartbeat, shared by every tab. */
@@ -50,7 +54,8 @@ interface Beat {
 
 // Used when localStorage is unavailable (blocked site data): each tab then keeps its own.
 let memoryBeat: Beat | null = null
-let memoryViews: string[] = []
+/** When this tab's last heartbeat failed (ms): nothing is due for an interval after that. */
+let failedAt: number | null = null
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
 
@@ -66,35 +71,19 @@ function saveBeat(beat: Beat) {
   writeJSON(BEAT_KEY, beat)
 }
 
-function readViews(): string[] {
-  const stored = readJSON<unknown>(VIEWS_KEY, null)
-  const views: unknown[] = Array.isArray(stored) ? stored : memoryViews
-  // Well-formed IDs only: one the server refuses would fail every heartbeat.
-  return views.filter((id): id is string => typeof id === 'string' && PROMPT_ID_PATTERN.test(id))
-}
-
-function saveViews(views: string[]) {
-  memoryViews = views
-  writeJSON(VIEWS_KEY, views)
-}
-
-function forgetViews(sent: string[]) {
-  if (!sent.length) return
-  const done = new Set(sent)
-  saveViews(readViews().filter((id) => !done.has(id)))
-}
-
 const clampInterval = (seconds: number) => Math.min(MAX_INTERVAL, Math.max(MIN_INTERVAL, seconds))
 
 const intervalMs = () => (readBeat()?.next ?? DEFAULT_INTERVAL) * 1000
 
+const leftOf = (interval: number, age: number) => (age >= 0 && age < interval ? interval - age : 0)
+
 /** Milliseconds until the next heartbeat is due, going by the last one any tab sent (0: due now). */
 function msUntilDue(now = Date.now()): number {
+  const retry = failedAt === null ? 0 : leftOf(intervalMs(), now - failedAt)
+  if (retry) return retry
   const last = readBeat()
   if (!last) return 0
-  const age = now - last.at
-  const interval = last.next * 1000
-  return age >= 0 && age < interval ? interval - age : 0
+  return leftOf(eventsWaiting() >= BATCH ? EARLY_GAP : last.next * 1000, now - last.at)
 }
 
 function statsOf(beat: Beat): SiteStats {
@@ -131,15 +120,16 @@ async function oneTabAtATime<T>(fn: () => Promise<T>): Promise<T | null> {
 
 let inFlight: Promise<void> | null = null
 
-/** Sends a heartbeat now, with the queued views, and shares the reply with every tab. */
+/** Sends a heartbeat now, with the next batch of events, and shares the reply with every tab. */
 export function sendHeartbeat(queryClient: QueryClient): Promise<void> {
   if (inFlight) return inFlight
   const visitorId = getVisitorId()
-  const viewed = readViews().slice(0, CONTENT_LIMITS.viewedPerHeartbeat)
+  const events = nextEvents(BATCH)
   inFlight = api
-    .heartbeat({ visitorId, viewedPromptIds: viewed })
+    .heartbeat({ visitorId, ...events })
     .then((stats) => {
-      forgetViews(viewed)
+      failedAt = null
+      eventsSent(events)
       const now = Date.now()
       const beat: Beat = {
         vid: visitorId,
@@ -153,8 +143,9 @@ export function sendHeartbeat(queryClient: QueryClient): Promise<void> {
       queryClient.setQueryData(qk.siteStats, statsOf(beat))
     })
     .catch((error: unknown) => {
-      // The views stay queued for the next heartbeat, unless the server refused them (they'd fail every one).
-      if (error instanceof ApiError && error.status === 400) forgetViews(viewed)
+      failedAt = Date.now()
+      // The events wait for the next heartbeat, unless the server refused them (they'd fail every one).
+      if (error instanceof ApiError && error.status === 400) eventsSent(events)
     })
     .finally(() => {
       inFlight = null
@@ -170,30 +161,24 @@ export function ensurePresence(queryClient: QueryClient, options: { again?: bool
   return readBeat() && !options.again ? Promise.resolve() : sendHeartbeat(queryClient)
 }
 
-/** Queues a prompt view for the next heartbeat. A prerendered page counts once it is actually shown. */
-export function recordView(promptId: string): void {
-  if ((document as Document & { prerendering?: boolean }).prerendering) {
-    document.addEventListener('prerenderingchange', () => recordView(promptId), { once: true })
-    return
-  }
-  const views = readViews()
-  if (!views.includes(promptId)) saveViews([...views, promptId].slice(-MAX_QUEUED_VIEWS))
-}
-
 /**
- * The page is going away (closed, reloaded, left): send the queued views now, unless a heartbeat went out less
- * than SERVER_MIN_GAP ago (they wait for the next one, in another tab or on the next visit) or this browser
- * hasn't had its first heartbeat yet (a bounce isn't a visit). The reply may never be read, so the heartbeat
- * counts as sent straight away.
+ * The page was hidden (another tab or app; on a phone often the last thing a page hears) or is going away: send what
+ * is waiting now. Not before this browser's first heartbeat, though: a bounce isn't a visit, so it waits for the next
+ * one. Nobody hears back, so the events count as sent, unless the browser wouldn't take them.
  */
-function flushOnExit() {
-  const views = readViews()
+function reportBeforeLeaving() {
   const last = readBeat()
-  if (!views.length || !last || Date.now() - last.at < SERVER_MIN_GAP) return
-  const viewed = views.slice(0, CONTENT_LIMITS.viewedPerHeartbeat)
-  forgetViews(viewed)
-  saveBeat({ ...last, at: Date.now() })
-  api.heartbeat({ visitorId: last.vid, viewedPromptIds: viewed, keepalive: true }).catch(() => undefined)
+  if (!last) return
+  for (let sent = 0; sent < MAX_BEACONS; sent++) {
+    const events = takeEvents(BATCH)
+    if (!events.seen.length && !events.used.length) return
+    api
+      .leave({ visitorId: last.vid, ...events })
+      .catch(() => false)
+      .then((ok) => {
+        if (!ok) putBackEvents(events)
+      })
+  }
 }
 
 /* ---------------------------------------------------------------- the hook */
@@ -226,7 +211,17 @@ export function usePresence(): void {
       // Due now (a first visit, or back after a while): wait until the tab has been visible for a few seconds.
       schedule(wait > 0 ? wait : FIRST_BEAT_DELAY)
     }
-    const onVisibility = () => (document.visibilityState === 'visible' ? start() : stop())
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') start()
+      else {
+        stop()
+        reportBeforeLeaving()
+      }
+    }
+    // A full batch is waiting: bring the next heartbeat forward. (The first one ever keeps its own time.)
+    const stopWatching = whenFull(BATCH, () => {
+      if (readBeat() && document.visibilityState === 'visible' && !inFlight) schedule(msUntilDue())
+    })
     // Another tab's heartbeat: show its counters here too.
     const onStorage = (event: StorageEvent) => {
       if (event.key !== BEAT_KEY) return
@@ -237,14 +232,15 @@ export function usePresence(): void {
       }
     }
 
-    onVisibility()
+    if (document.visibilityState === 'visible') start()
     document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pagehide', flushOnExit)
+    window.addEventListener('pagehide', reportBeforeLeaving)
     window.addEventListener('storage', onStorage)
     return () => {
       stop()
+      stopWatching()
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pagehide', flushOnExit)
+      window.removeEventListener('pagehide', reportBeforeLeaving)
       window.removeEventListener('storage', onStorage)
     }
   }, [queryClient])

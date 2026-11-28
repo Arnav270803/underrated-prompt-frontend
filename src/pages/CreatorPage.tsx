@@ -2,6 +2,7 @@ import { CircleUser, Sparkles } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { ProfileHeader } from '@/components/profile/ProfileHeader'
 import { PromptGrid, PromptGridSkeleton } from '@/components/prompt/PromptCard'
+import { StatsToggle } from '@/components/prompt/stats'
 import { buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
 import { useCreator } from '@/lib/hooks/queries'
@@ -38,7 +39,10 @@ export default function CreatorPage() {
       <title>{`${data.profile.displayName} (@${data.profile.handle}) · Underrated Prompts`}</title>
       <ProfileHeader profile={data.profile} totals={data.totals} />
       <section aria-label="Prompts by this creator">
-        <h2 className="mb-4 px-1 text-[18px] font-semibold">Prompts</h2>
+        <div className="mb-4 flex items-center justify-between gap-3 px-1">
+          <h2 className="text-[18px] font-semibold">Prompts</h2>
+          {data.prompts.length > 0 && <StatsToggle />}
+        </div>
         {data.prompts.length ? (
           <PromptGrid prompts={data.prompts} />
         ) : (

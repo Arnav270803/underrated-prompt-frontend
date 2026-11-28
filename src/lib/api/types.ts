@@ -1,3 +1,5 @@
+import type { Events } from '../event-log'
+
 /**
  * The shapes the UI works with. The live client (./live) maps the backend's contract (src/contract, copied
  * from the backend repo) onto these; the demo (./mock) produces them directly.
@@ -35,10 +37,14 @@ export interface PromptImage {
   alt: string
 }
 
+/** Once per browser per item per day, except likes (once per browser). */
 export interface PromptStats {
   likes: number
   copies: number
-  views: number
+  /** Times its card was really seen: half on screen for a second. */
+  impressions: number
+  /** People who used it: opened it, copied it, or opened it in an AI tool. */
+  used: number
 }
 
 export interface AuthorRef {
@@ -195,8 +201,10 @@ export interface Api {
   getRelated(id: string): Promise<Prompt[]>
   getSearchIndex(): Promise<SearchIndex>
   getSiteStats(): Promise<SiteStats>
-  /** `keepalive`: the page is closing; the request must still go out (fetch keepalive). */
-  heartbeat(input: { visitorId: string; viewedPromptIds: string[]; keepalive?: boolean }): Promise<SiteStats>
+  /** Checks in, with what this browser saw and used since the last report. Returns the counters. */
+  heartbeat(input: { visitorId: string } & Events): Promise<SiteStats>
+  /** The same report as the page is hidden or closes: nobody waits for a reply. False: it couldn't be sent. */
+  leave(input: { visitorId: string } & Events): Promise<boolean>
   like(id: string, visitorId: string): Promise<PromptStats>
   unlike(id: string, visitorId: string): Promise<PromptStats>
   recordCopy(id: string, visitorId: string): Promise<PromptStats>

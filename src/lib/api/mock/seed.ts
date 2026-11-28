@@ -59,11 +59,14 @@ interface SeedInput {
   settings?: string
   videoUrl?: string
   publishedAt: string
-  stats: [likes: number, copies: number, views: number]
+  stats: [likes: number, copies: number, used: number]
 }
 
+/** Impressions for each use, from 7 to 13: some cards make people click more than others. */
+const impressionsPerUse = (id: string) => 7 + ([...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 7)
+
 function seed(input: SeedInput): Prompt {
-  const [likes, copies, views] = input.stats
+  const [likes, copies, used] = input.stats
   return {
     id: input.id,
     slug: slugify(input.title),
@@ -81,7 +84,7 @@ function seed(input: SeedInput): Prompt {
     videoUrl: input.videoUrl,
     author: { handle: input.handle, displayName: NAMES[input.handle] ?? input.handle },
     publishedAt: input.publishedAt,
-    stats: { likes, copies, views },
+    stats: { likes, copies, impressions: used * impressionsPerUse(input.id), used },
   }
 }
 
