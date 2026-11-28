@@ -1,25 +1,42 @@
 /** The prompt finder's logic: src/lib/finder.ts. */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { PROMPT_TYPES, TOOLS } from '../src/contract/catalog.ts'
+import type { TypeFilter } from '../src/lib/api/types.ts'
 import {
-  answersSearch,
+  describeAnswers,
+  differences,
+  feedOf,
   type FinderAnswers,
-  findPrompts,
+  fits,
+  hasAnswers,
   MAKE_OPTIONS,
-  matchReasons,
+  makeOfType,
   parseAnswers,
   pickSurprise,
-  toolOptions,
-  WANT_OPTIONS,
+  sift,
+  TIME_OPTIONS,
+  timeOf,
+  toolsIn,
+  withAnswers,
   worksWith,
 } from '../src/lib/finder.ts'
 import { ids, prompt } from './support/prompts.ts'
 
 const parse = (search: string) => parseAnswers(new URLSearchParams(search))
+const search = (answers: FinderAnswers, from = '') => withAnswers(new URLSearchParams(from), answers).toString()
+const sized = (chars: number, blanks: number) => timeOf({ body: 'x'.repeat(chars), variables: Array.from({ length: blanks }, (_, i) => `b${i}`) })
 
-describe('the questions', () => {
-  it('cover every prompt type once, except fun and other (found by skipping the first question)', () => {
+describe('question 1: what you want to make', () => {
+  it('has the six answers of the design, in its order', () => {
+    assert.deepEqual(
+      MAKE_OPTIONS.map((o) => o.label),
+      ['Make an image or video', 'Write something', 'Build or fix code', 'Make music or sound', 'Learn something', 'Get work done'],
+    )
+  })
+
+  it('maps onto the site’s categories, each at most once; fun and other are reached by skipping', () => {
     const covered = MAKE_OPTIONS.flatMap((o) => o.types)
     assert.equal(new Set(covered).size, covered.length)
     assert.deepEqual(
@@ -28,235 +45,232 @@ describe('the questions', () => {
     )
   })
 
-  it('have six answers each for the first and the third', () => {
-    assert.equal(MAKE_OPTIONS.length, 6)
-    assert.equal(WANT_OPTIONS.length, 6)
+  it('starts from the type chip the grid is on', () => {
+    assert.equal(makeOfType('video'), 'image')
+    assert.equal(makeOfType('business'), 'work')
+    assert.equal(makeOfType('fun'), undefined)
+    assert.equal(makeOfType('all'), undefined)
+  })
+})
+
+describe('question 2: which tool', () => {
+  it('offers only tools the prompts name, most used first', () => {
+    const prompts = [prompt({ tools: ['Flux', 'Ideogram'] }), prompt({ tools: ['Flux'] }), prompt({ tools: ['Sora'] }), prompt({ tools: ['Sora', 'Flux'] })]
+    assert.deepEqual(toolsIn(prompts), ['Flux', 'Sora', 'Ideogram'])
+    assert.deepEqual(toolsIn([]), [])
   })
 
-  it('only name AIs the share form knows', () => {
-    for (const option of MAKE_OPTIONS) for (const tool of option.tools) assert.ok(TOOLS.includes(tool))
+  it('counts a prompt once per tool and keeps the catalog’s order on a tie', () => {
+    assert.deepEqual(toolsIn([prompt({ tools: ['Claude', 'Claude', 'Claude'] }), prompt({ tools: ['ChatGPT'] }), prompt({ tools: ['ChatGPT'] })]), ['ChatGPT', 'Claude'])
+    assert.deepEqual(toolsIn([prompt({ tools: ['Claude', 'ChatGPT'] })]), ['ChatGPT', 'Claude'])
+  })
+
+  it('never offers a tool the address cannot hold', () => {
+    assert.deepEqual(toolsIn([prompt({ tools: ['Skynet', 'Veo'] })]), ['Veo'])
+  })
+
+  it('"Any chatbot" works with every chatbot, and the other way round', () => {
+    const anyBot = { tools: ['Any chatbot'] }
+    for (const bot of ['ChatGPT', 'Claude', 'Gemini', 'Grok', 'DeepSeek', 'Perplexity']) {
+      assert.ok(worksWith(anyBot, bot))
+      assert.ok(worksWith({ tools: [bot] }, 'Any chatbot'))
+    }
+    assert.ok(!worksWith(anyBot, 'Midjourney'))
+    assert.ok(!worksWith({ tools: ['Suno'] }, 'Any chatbot'))
+    assert.ok(worksWith({ tools: ['Suno'] }, undefined))
+  })
+})
+
+describe('question 3: how much time', () => {
+  it('is Quick, Medium or Deep', () => {
+    assert.deepEqual(
+      TIME_OPTIONS.map((o) => o.label),
+      ['Quick', 'Medium', 'Deep'],
+    )
+  })
+
+  it('goes by length: 20 characters a second', () => {
+    assert.equal(sized(20, 0), 'quick')
+    assert.equal(sized(900, 0), 'quick') // 45 s
+    assert.equal(sized(901, 0), 'medium')
+    assert.equal(sized(2400, 0), 'medium') // 120 s
+    assert.equal(sized(2401, 0), 'deep')
+    assert.equal(sized(8000, 0), 'deep')
+  })
+
+  it('and by blanks: 20 seconds each', () => {
+    assert.equal(sized(500, 1), 'quick') // 25 + 20
+    assert.equal(sized(501, 1), 'medium')
+    assert.equal(sized(300, 2), 'medium')
+    assert.equal(sized(400, 5), 'medium') // 20 + 100
+    assert.equal(sized(401, 5), 'deep')
+    assert.equal(sized(20, 6), 'deep')
+  })
+
+  it('more text or more blanks never makes a prompt quicker', () => {
+    const order = ['quick', 'medium', 'deep']
+    for (let chars = 20; chars <= 4000; chars += 60)
+      for (let blanks = 0; blanks < 8; blanks++) {
+        assert.ok(order.indexOf(sized(chars + 60, blanks)) >= order.indexOf(sized(chars, blanks)))
+        assert.ok(order.indexOf(sized(chars, blanks + 1)) >= order.indexOf(sized(chars, blanks)))
+      }
+  })
+
+  it('puts real prompts in every bucket (the backend’s demo prompts)', (t) => {
+    let seed: Array<{ body: string }>
+    try {
+      const file = JSON.parse(readFileSync(new URL('../../backend/src/dev/seed/prompts.json', import.meta.url), 'utf8'))
+      seed = Array.isArray(file) ? file : file.prompts
+    } catch {
+      t.skip('the backend repo is not next to this one')
+      return
+    }
+    const counts = { quick: 0, medium: 0, deep: 0 }
+    for (const { body } of seed) counts[timeOf({ body, variables: [...new Set(body.match(/\{\{[^}]+\}\}/g) ?? [])] })]++
+    for (const count of Object.values(counts)) assert.ok(count > 0, JSON.stringify(counts))
   })
 })
 
 describe('answers in the address', () => {
-  it('round-trip, whatever was answered', () => {
-    const all: FinderAnswers[] = [{}]
+  const everyAnswer = (): FinderAnswers[] => {
+    const all: FinderAnswers[] = []
     for (const make of [undefined, ...MAKE_OPTIONS.map((o) => o.id)])
-      for (const ai of [undefined, ...TOOLS.filter((t) => t !== 'Any chatbot')])
-        for (const want of [undefined, ...WANT_OPTIONS.map((o) => o.id)]) {
+      for (const tool of [undefined, ...TOOLS])
+        for (const time of [undefined, ...TIME_OPTIONS.map((o) => o.id)]) {
           const answers: FinderAnswers = {}
           if (make) answers.make = make
-          if (ai) answers.ai = ai
-          if (want) answers.want = want
+          if (tool) answers.tool = tool
+          if (time) answers.time = time
           all.push(answers)
         }
-    for (const answers of all) assert.deepEqual(parse(answersSearch(answers)), answers)
+    return all
+  }
+
+  it('round-trip, whatever was answered', () => {
+    for (const answers of everyAnswer()) {
+      assert.deepEqual(parse(search(answers)), answers)
+      assert.equal(hasAnswers(answers), search(answers) !== '')
+    }
   })
 
-  it('every AI has its own short name', () => {
-    const searches = TOOLS.filter((t) => t !== 'Any chatbot').map((ai) => answersSearch({ ai }))
-    assert.equal(new Set(searches).size, searches.length)
-    assert.equal(answersSearch({ ai: 'GPT Image' }), '?ai=gpt-image')
+  it('read well', () => {
+    assert.equal(search({ make: 'image', tool: 'GPT Image', time: 'quick' }), 'make=image&tool=gpt-image&time=quick')
   })
 
-  it('nothing answered is a plain address', () => {
-    assert.equal(answersSearch({}), '')
+  it('leave the type, the sort and everything else alone', () => {
+    assert.equal(search({ time: 'deep' }, 'sort=underrated&type=coding&make=image&tool=flux'), 'sort=underrated&type=coding&time=deep')
+    assert.equal(search({}, 'sort=new&make=image&tool=flux&time=quick'), 'sort=new')
   })
 
   it('unknown values count as skipped', () => {
-    assert.deepEqual(parse('?make=toast&ai=skynet&want=everything'), {})
-    assert.deepEqual(parse('?make=IMAGE'), {})
-    assert.deepEqual(parse('?make=code&ai=constructor&want=__proto__'), { make: 'code' })
-    assert.deepEqual(parse('?ai=any-chatbot'), {})
+    assert.deepEqual(parse('make=toast&tool=skynet&time=forever'), {})
+    assert.deepEqual(parse('make=IMAGE&time='), {})
+    assert.deepEqual(parse('make=__proto__&tool=constructor&time=toString'), {})
+  })
+
+  it('the first links (/find?ai=…) still name the tool', () => {
+    assert.deepEqual(parse('make=image&ai=midjourney&want=gem'), { make: 'image', tool: 'Midjourney' })
+    assert.deepEqual(parse('tool=flux&ai=midjourney'), { tool: 'Flux' })
+  })
+
+  it('are described in a few words', () => {
+    assert.equal(describeAnswers({ make: 'image', tool: 'Midjourney', time: 'quick' }), 'image or video, Midjourney, quick')
+    assert.equal(describeAnswers({ tool: 'Claude' }), 'Claude')
+    assert.equal(describeAnswers({}), '')
+  })
+})
+
+describe('the list to filter', () => {
+  it('is the type’s own feed when the first answer is one type, All when it is two', () => {
+    assert.equal(feedOf({ make: 'code' }, 'all'), 'coding')
+    assert.equal(feedOf({ make: 'image' }, 'all'), 'all')
+    assert.equal(feedOf({ make: 'work' }, 'image'), 'all')
+  })
+
+  it('is the grid’s own when the first question was skipped', () => {
+    for (const type of ['all', ...PROMPT_TYPES] as TypeFilter[]) assert.equal(feedOf({ tool: 'Claude', time: 'deep' }, type), type)
+  })
+
+  it('always holds every prompt that fits', () => {
+    const site = PROMPT_TYPES.map((type) => prompt({ type }))
+    for (const { id, types } of MAKE_OPTIONS) {
+      const feed = feedOf({ make: id }, 'all')
+      const listed = site.filter((p) => feed === 'all' || p.type === feed)
+      assert.deepEqual(
+        listed.filter((p) => fits(p, { make: id })).map((p) => p.type).sort(),
+        [...types].sort(),
+      )
+    }
   })
 })
 
 describe('what fits', () => {
-  const photo = prompt({ type: 'image', tools: ['Midjourney'], image: true, stats: [10, 10, 100] })
-  const film = prompt({ type: 'video', tools: ['Sora'], stats: [5, 5, 50] })
-  const email = prompt({ type: 'writing', tools: ['ChatGPT'], variables: ['name'], stats: [50, 50, 500] })
-  const notes = prompt({ type: 'productivity', tools: ['Any chatbot'], stats: [1, 1, 10] })
-  const pitch = prompt({ type: 'business', tools: ['Claude'], sample: '# Pitch', stats: [2, 2, 20] })
-  const all = [photo, film, email, notes, pitch]
+  const quickPhoto = prompt({ type: 'image', tools: ['Midjourney'] })
+  const slowPhoto = prompt({ type: 'image', tools: ['Midjourney'], variables: ['a', 'b', 'c'] })
+  const film = prompt({ type: 'video', tools: ['Sora'], variables: ['a', 'b', 'c'] })
+  const email = prompt({ type: 'writing', tools: ['ChatGPT'] })
+  const notes = prompt({ type: 'productivity', tools: ['Any chatbot'] })
+  const feed = [email, slowPhoto, film, notes, quickPhoto]
 
-  it('the first answer keeps only its kinds', () => {
-    assert.deepEqual(ids(findPrompts(all, { make: 'image' }).exact), [photo.id, film.id])
-    assert.deepEqual(ids(findPrompts(all, { make: 'work' }).exact), [pitch.id, notes.id])
+  it('has the kind, the tool and the time', () => {
+    const answers: FinderAnswers = { make: 'image', tool: 'Midjourney', time: 'quick' }
+    assert.deepEqual(ids(sift(feed, answers).fitting), [quickPhoto.id])
+    for (const p of feed) assert.equal(fits(p, answers), p === quickPhoto)
   })
 
-  it('no answers keeps everything, most popular first', () => {
-    assert.deepEqual(ids(findPrompts(all, {}).exact), [email.id, photo.id, film.id, pitch.id, notes.id])
+  it('keeps the feed’s order', () => {
+    assert.deepEqual(ids(sift(feed, { make: 'image' }).fitting), [slowPhoto.id, film.id, quickPhoto.id])
+    assert.deepEqual(ids(sift([...feed].reverse(), { make: 'image' }).fitting), [quickPhoto.id, film.id, slowPhoto.id])
   })
 
-  it('"Any chatbot" works with every chatbot and with no image AI', () => {
-    assert.ok(worksWith(notes, 'Gemini'))
-    assert.ok(worksWith(notes, 'Perplexity'))
-    assert.ok(!worksWith(notes, 'Midjourney'))
-    assert.ok(worksWith(notes, undefined))
+  it('nothing answered: everything fits', () => {
+    assert.deepEqual(ids(sift(feed, {}).fitting), ids(feed))
+    assert.deepEqual(sift(feed, {}).close, [])
   })
 
-  it('a prompt for another AI is close, not exact', () => {
-    const { exact, close } = findPrompts(all, { make: 'work', ai: 'Claude' })
-    assert.deepEqual(ids(exact), [pitch.id, notes.id])
-    assert.deepEqual(close, [])
-    const image = findPrompts(all, { make: 'image', ai: 'Sora' })
-    assert.deepEqual(ids(image.exact), [film.id])
-    assert.deepEqual(ids(image.close), [photo.id])
+  it('close prompts are of the right kind, fewest misses first, and say what differs', () => {
+    const answers: FinderAnswers = { make: 'image', tool: 'Midjourney', time: 'quick' }
+    const { close } = sift(feed, answers)
+    assert.deepEqual(ids(close), [slowPhoto.id, film.id])
+    assert.deepEqual(differences(slowPhoto, answers), ['Medium'])
+    assert.deepEqual(differences(film, answers), ['Made for Sora', 'Medium'])
+    assert.deepEqual(differences(quickPhoto, answers), [])
+    assert.deepEqual(differences(prompt({ tools: ['Flux', 'Veo', 'Kling'] }), { tool: 'Suno' }), ['Made for Flux and Veo'])
   })
 
-  it('the third answer filters on blanks and examples', () => {
-    assert.deepEqual(ids(findPrompts(all, { want: 'blanks' }).exact), [email.id])
-    assert.ok(!ids(findPrompts(all, { want: 'quick' }).exact).includes(email.id))
-    assert.deepEqual(ids(findPrompts(all, { want: 'example' }).exact), [photo.id, pitch.id])
+  it('every prompt of the kind is in exactly one group, the others in none', () => {
+    for (const make of [undefined, ...MAKE_OPTIONS.map((o) => o.id)])
+      for (const tool of [undefined, 'Claude', 'Sora'])
+        for (const time of [undefined, ...TIME_OPTIONS.map((o) => o.id)]) {
+          const answers: FinderAnswers = { make, tool, time }
+          const { fitting, close } = sift(feed, answers)
+          const found = ids([...fitting, ...close])
+          assert.equal(new Set(found).size, found.length)
+          const kind = make ? feed.filter((p) => MAKE_OPTIONS.find((o) => o.id === make)!.types.includes(p.type)) : feed
+          assert.deepEqual([...found].sort(), ids(kind).sort())
+          assert.deepEqual(ids(fitting), ids(feed.filter((p) => fits(p, answers))))
+        }
   })
 
-  it('close prompts come fewest misses first', () => {
-    const both = prompt({ type: 'image', tools: ['Flux'], stats: [1000, 1000, 10_000] }) // wrong AI and no blanks
-    const oneMiss = prompt({ type: 'image', tools: ['Midjourney'], stats: [0, 0, 1] }) // no blanks
-    const { exact, close } = findPrompts([both, oneMiss], { make: 'image', ai: 'Midjourney', want: 'blanks' })
-    assert.deepEqual(exact, [])
-    assert.deepEqual(ids(close), [oneMiss.id, both.id])
-  })
-
-  it('a kind nobody has shared yet falls back to everything else', () => {
-    const { exact, close, others } = findPrompts(all, { make: 'sound', ai: 'ChatGPT' })
-    assert.deepEqual([exact, close], [[], []])
-    assert.equal(others.length, all.length)
-    assert.equal(others[0]?.id, email.id) // works with ChatGPT, and the most popular that does
-  })
-
-  it('an empty site gives empty results', () => {
-    assert.deepEqual(findPrompts([], { make: 'image', want: 'gem' }), { exact: [], close: [], others: [] })
-  })
-
-  it('every prompt of the kind is in exactly one group, and the input is not reordered', () => {
-    const before = ids(all)
-    for (const make of [undefined, ...MAKE_OPTIONS.map((o) => o.id)]) {
-      for (const want of [undefined, ...WANT_OPTIONS.map((o) => o.id)]) {
-        const { exact, close, others } = findPrompts(all, { make, ai: 'Claude', want })
-        const found = ids([...exact, ...close, ...others])
-        assert.equal(new Set(found).size, found.length)
-        const kind = make ? all.filter((p) => MAKE_OPTIONS.find((o) => o.id === make)!.types.includes(p.type)) : all
-        assert.equal(found.length, kind.length || all.length)
-      }
-    }
-    assert.deepEqual(ids(all), before)
-  })
-})
-
-describe('order: the same rules as the site', () => {
-  it('popular is views + 3 × likes + 6 × copies, newer first on a tie', () => {
-    const viewed = prompt({ stats: [0, 0, 11] }) // 11
-    const liked = prompt({ stats: [5, 0, 0] }) // 15
-    const copied = prompt({ stats: [0, 2, 0], publishedAt: '2026-11-02T00:00:00.000Z' }) // 12
-    const copiedOlder = prompt({ stats: [0, 2, 0], publishedAt: '2026-11-01T00:00:00.000Z' }) // 12
-    assert.deepEqual(ids(findPrompts([viewed, copiedOlder, liked, copied], { want: 'loved' }).exact), [liked.id, copied.id, copiedOlder.id, viewed.id])
-  })
-
-  it('a hidden gem is seldom seen and well loved; a lucky like on a new prompt does not win', () => {
-    const famous = prompt({ stats: [2000, 1000, 20_000] })
-    const gem = prompt({ stats: [60, 70, 400] })
-    const lucky = prompt({ stats: [1, 0, 1] })
-    const ignored = prompt({ stats: [0, 0, 300] })
-    const order = ids(findPrompts([famous, ignored, lucky, gem], { want: 'gem' }).exact)
-    assert.equal(order.indexOf(gem.id) < order.indexOf(famous.id), true)
-    assert.equal(order.indexOf(lucky.id) < order.indexOf(ignored.id), true)
-    // Median views are 350: gem (400) and famous are the more-seen half, so the two quiet ones lead.
-    assert.deepEqual(order, [lucky.id, ignored.id, gem.id, famous.id])
-  })
-
-  it('new is newest first', () => {
-    const old = prompt({ publishedAt: '2026-01-01T00:00:00.000Z', stats: [999, 999, 999] })
-    const fresh = prompt({ publishedAt: '2026-11-20T00:00:00.000Z' })
-    assert.deepEqual(ids(findPrompts([old, fresh], { want: 'new' }).exact), [fresh.id, old.id])
-  })
-
-  it('full ties are settled by ID, so the order never changes between visits', () => {
-    const b = prompt({ id: 'BBBBBBBBBB' })
-    const a = prompt({ id: 'AAAAAAAAAA' })
-    for (const want of [undefined, 'gem', 'new'] as const) {
-      assert.deepEqual(ids(findPrompts([b, a], { want }).exact), ['AAAAAAAAAA', 'BBBBBBBBBB'])
-      assert.deepEqual(ids(findPrompts([a, b], { want }).exact), ['AAAAAAAAAA', 'BBBBBBBBBB'])
-    }
-  })
-
-  it('stays fast with a large catalog (10,000 prompts)', () => {
-    const many = Array.from({ length: 10_000 }, (_, i) =>
-      prompt({ type: PROMPT_TYPES[i % PROMPT_TYPES.length], stats: [i % 97, i % 53, (i * 31) % 5000], tools: [TOOLS[i % TOOLS.length]!] }),
-    )
+  it('stays fast with a large feed (10,000 prompts)', () => {
+    const many = Array.from({ length: 10_000 }, (_, i) => prompt({ type: PROMPT_TYPES[i % 10], tools: [TOOLS[i % TOOLS.length]!] }))
     const start = performance.now()
-    findPrompts(many, { make: 'image', ai: 'Flux', want: 'gem' })
-    findPrompts(many, {})
-    assert.ok(performance.now() - start < 1000)
-  })
-})
-
-describe('the AIs on offer', () => {
-  it('are the ones the site uses most for that kind, then the usual ones', () => {
-    const prompts = [
-      prompt({ type: 'image', tools: ['Flux', 'Ideogram'] }),
-      prompt({ type: 'image', tools: ['Flux'] }),
-      prompt({ type: 'writing', tools: ['Claude'] }),
-    ]
-    assert.deepEqual(toolOptions(prompts, 'image'), ['Flux', 'Ideogram', 'Midjourney', 'GPT Image', 'Sora'])
-    assert.deepEqual(toolOptions(prompts, 'sound'), ['Suno', 'Udio', 'ElevenLabs'])
-  })
-
-  it('still offer the usual ones before the search index arrives', () => {
-    assert.equal(toolOptions([], 'code').length, 5)
-    assert.equal(toolOptions([], undefined).length, 5)
-  })
-
-  it('never offer "Any chatbot" or a tool the site does not know', () => {
-    const prompts = Array.from({ length: 9 }, () => prompt({ type: 'writing', tools: ['Any chatbot', 'Skynet'] }))
-    const options = toolOptions(prompts, 'write')
-    assert.ok(!options.includes('Any chatbot') && !options.includes('Skynet'))
-  })
-})
-
-describe('why a prompt is in the results', () => {
-  const now = Date.parse('2026-11-29T00:00:00.000Z')
-  const reasons = (p: ReturnType<typeof prompt>, answers: FinderAnswers) => matchReasons(p, answers, now)
-
-  it('names the AI', () => {
-    assert.deepEqual(reasons(prompt({ tools: ['Midjourney', 'Flux', 'Ideogram'] }), { ai: 'Flux' }), ['Works with Flux'])
-    assert.deepEqual(reasons(prompt({ tools: ['Any chatbot'] }), { ai: 'Claude' }), ['Works with any chatbot'])
-    assert.deepEqual(reasons(prompt({ tools: ['Midjourney', 'Flux', 'Ideogram'] }), { ai: 'Sora' }), ['Made for Midjourney and Flux'])
-  })
-
-  it('answers the third question, with the right singulars', () => {
-    const of = (want: FinderAnswers['want'], input: Parameters<typeof prompt>[0]) => reasons(prompt({ tools: [], ...input }), { want })
-    assert.deepEqual(of('loved', { stats: [3, 1, 9] }), ['Copied once'])
-    assert.deepEqual(of('loved', { stats: [3, 1200, 9] }), ['Copied 1.2k times'])
-    assert.deepEqual(of('loved', { stats: [2, 0, 9] }), ['Liked 2 times'])
-    assert.deepEqual(of('loved', { stats: [0, 0, 9] }), [])
-    assert.deepEqual(of('gem', { stats: [9, 14, 140] }), ['23 likes and copies from 140 views'])
-    assert.deepEqual(of('gem', { stats: [1, 0, 1] }), ['1 like or copy from 1 view'])
-    assert.deepEqual(of('gem', { stats: [0, 0, 0] }), ['Not opened yet'])
-    assert.deepEqual(of('gem', { stats: [0, 0, 1] }), ['1 view so far'])
-    assert.deepEqual(of('new', { publishedAt: '2026-11-26T00:00:00.000Z' }), ['Added 3 days ago'])
-    assert.deepEqual(of('quick', {}), ['Nothing to fill in'])
-    assert.deepEqual(of('blanks', { variables: ['a'] }), ['1 blank to fill in'])
-    assert.deepEqual(of('blanks', { variables: ['a', 'b', 'c'] }), ['3 blanks to fill in'])
-    assert.deepEqual(of('example', { image: true }), ['Shows a result'])
-    assert.deepEqual(of('example', { sample: 'Hello' }), ['Shows a sample output'])
-    assert.deepEqual(of('example', {}), ['No example yet'])
+    sift(many, { make: 'image', tool: 'Flux', time: 'quick' })
+    toolsIn(many)
+    assert.ok(performance.now() - start < 500)
   })
 })
 
 describe('surprise me', () => {
-  const list = Array.from({ length: 30 }, (_, i) => prompt({ id: `S${String(i).padStart(9, '0')}` }))
+  const feed = Array.from({ length: 30 }, (_, i) => prompt({ id: `S${String(i).padStart(9, '0')}` }))
 
-  it('picks among the ten best this browser has not seen', () => {
-    const seen = new Set(ids(list.slice(0, 5)))
-    for (const r of [0, 0.25, 0.5, 0.999999]) {
-      const picked = pickSurprise(list, seen, () => r)!
-      assert.ok(ids(list.slice(5, 15)).includes(picked.id))
-    }
+  it('picks among the ten most underrated this browser does not know', () => {
+    const known = new Set(ids(feed.slice(0, 5)))
+    for (const r of [0, 0.25, 0.5, 0.999999]) assert.ok(ids(feed.slice(5, 15)).includes(pickSurprise(feed, known, () => r)!.id))
   })
 
-  it('starts again when everything has been seen', () => {
-    assert.equal(pickSurprise(list, new Set(ids(list)), () => 0)?.id, list[0]!.id)
+  it('starts again when it knows them all', () => {
+    assert.equal(pickSurprise(feed, new Set(ids(feed)), () => 0)?.id, feed[0]!.id)
   })
 
   it('has nothing to offer on an empty site', () => {

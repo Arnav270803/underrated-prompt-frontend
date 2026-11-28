@@ -18,7 +18,7 @@ export default function SavedPage() {
     <Page>
       <title>Saved · Underrated Prompts</title>
       <h1 className="sr-only">Saved prompts and your taste</h1>
-      <TastePanel className="mb-3 mt-1" />
+      <TastePanel prompts={data?.items} className="mb-3 mt-1" />
       <PageHeader
         level={2}
         icon={Bookmark}
@@ -50,6 +50,10 @@ export default function SavedPage() {
           }
         >
           They&apos;re still saved. Check your connection and try again.
+        </EmptyState>
+      ) : prompts.length === 0 ? (
+        <EmptyState icon={Bookmark} title="They're no longer here">
+          The prompts you saved have been taken off the site.
         </EmptyState>
       ) : (
         <PromptGrid prompts={prompts} />

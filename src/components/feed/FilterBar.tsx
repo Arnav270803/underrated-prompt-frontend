@@ -1,48 +1,62 @@
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { AnimatePresence, m } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import { FinderChip } from '@/components/finder/Finder'
 import type { SortKey, TypeFilter } from '@/lib/api/types'
 import { PROMPT_TYPES, SORT_BY_ID, SORTS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
+import type { FinderAnswers } from '@/lib/finder'
 
 interface FilterBarProps {
-  type: TypeFilter
+  /** null: the finder's first answer chose the kind instead. */
+  type: TypeFilter | null
   sort: SortKey
   searching: boolean
+  answers: FinderAnswers
   onType: (type: TypeFilter) => void
   onSort: (sort: SortKey) => void
+  onFinder: () => void
+  onClearFinder: () => void
 }
 
 const CHIPS: Array<{ id: TypeFilter; label: string }> = [{ id: 'all', label: 'All' }, ...PROMPT_TYPES.map(({ id, label }) => ({ id, label }))]
 
-/** The slim row above the grid: type chips on the left, sort menu on the right. */
-export function FilterBar({ type, sort, searching, onType, onSort }: FilterBarProps) {
+/**
+ * The slim row above the grid: type chips on the left, the finder and the sort menu on the right. On phones the
+ * finder's chip comes first in the row and scrolls with it, so it doesn't take the types' room.
+ */
+export function FilterBar({ type, sort, searching, answers, onType, onSort, onFinder, onClearFinder }: FilterBarProps) {
+  const finder = { answers, onOpen: onFinder, onClear: onClearFinder }
   return (
     <div className="flex items-center gap-3 pb-[11px]">
-      <div role="tablist" aria-label="Prompt type" className="no-scrollbar -mx-0.5 flex min-w-0 flex-1 items-center gap-[6px] overflow-x-auto px-0.5 py-0.5">
-        {CHIPS.map((chip) => {
-          const active = chip.id === type
-          const Icon = chip.id === 'all' ? null : PROMPT_TYPES.find((t) => t.id === chip.id)?.icon
-          return (
-            <button
-              key={chip.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onType(chip.id)}
-              className={cn(
-                'flex h-[31px] shrink-0 items-center gap-1.5 rounded-full border px-[12px] text-[13px] font-medium transition-colors duration-150',
-                active
-                  ? 'border-transparent bg-fg text-ink'
-                  : 'border-line bg-card text-fg-2 hover:border-line-2 hover:text-fg',
-              )}
-            >
-              {Icon && <Icon className="size-[14px]" strokeWidth={2} aria-hidden />}
-              {chip.label}
-            </button>
-          )
-        })}
+      <div className="no-scrollbar fade-right -mx-1 -my-1 flex min-w-0 flex-1 items-center gap-[6px] overflow-x-auto py-1 pl-1 pr-[22px]">
+        <FinderChip {...finder} className="lg:hidden" />
+        <div role="tablist" aria-label="Prompt type" className="flex items-center gap-[6px]">
+          {CHIPS.map((chip) => {
+            const active = chip.id === type
+            const Icon = chip.id === 'all' ? null : PROMPT_TYPES.find((t) => t.id === chip.id)?.icon
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onType(chip.id)}
+                className={cn(
+                  'flex h-[31px] shrink-0 items-center gap-1.5 rounded-full border px-[12px] text-[13px] font-medium transition-colors duration-150',
+                  active
+                    ? 'border-transparent bg-fg text-ink'
+                    : 'border-line bg-card text-fg-2 hover:border-line-2 hover:text-fg',
+                )}
+              >
+                {Icon && <Icon className="size-[14px]" strokeWidth={2} aria-hidden />}
+                {chip.label}
+              </button>
+            )
+          })}
+        </div>
       </div>
+      <FinderChip {...finder} className="max-lg:hidden" />
       {searching ? (
         <span className="flex h-[31px] shrink-0 items-center gap-2 rounded-full border border-line px-3 text-[13px] font-medium text-muted">
           <Search className="size-[14px]" aria-hidden />

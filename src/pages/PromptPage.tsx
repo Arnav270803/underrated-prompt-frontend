@@ -16,6 +16,7 @@ import { OPEN_IN, REPORT_REASONS } from '@/lib/catalog'
 import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
 import { formatCompact, formatDate, timeAgo } from '@/lib/format'
+import { notePrompt } from '@/lib/hooks/local'
 import { useReport } from '@/lib/hooks/mutations'
 import { useIsAdmin, usePrompt, useRelated } from '@/lib/hooks/queries'
 import { recordView } from '@/lib/presence'
@@ -30,6 +31,7 @@ export default function PromptPage() {
   useEffect(() => {
     if (!prompt) return
     recordView(prompt.id)
+    notePrompt(prompt, 'opened')
     // Old links keep working if the title changed; show the current URL.
     const canonical = promptPath(prompt)
     if (`/p/${slug}` !== canonical) navigate(canonical, { replace: true })
@@ -301,6 +303,7 @@ function PromptBox({ prompt }: { prompt: Prompt }) {
             href={target.url(filled)}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => notePrompt(prompt, 'used')}
             className={buttonClass('outline', 'md', 'h-11 rounded-[11px]')}
           >
             Open in {target.label}

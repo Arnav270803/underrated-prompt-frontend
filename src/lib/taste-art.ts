@@ -1,6 +1,6 @@
 /**
  * The picture that goes with your taste: clay bowls on a warm table, seen from above. Each bowl is one of your top
- * types, as big as its share, with the type's sign in the bottom; each stick is one of your top tags. Drawn on a
+ * categories, as big as its share, with its sign in the bottom; each stick is one of your top tags. Drawn on a
  * canvas from the taste alone: the same taste makes the same picture every time (arranged to suit the shape of the
  * space it gets), and it never uses a creator's images.
  *

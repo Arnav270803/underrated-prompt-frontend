@@ -4,7 +4,7 @@
  * Design tokens: the Ember theme, a warm near-black ramp under the brand orange.
  *
  * Every text colour passes WCAG AA for small text (4.5:1) on every surface it is used on; `npm test` computes the
- * ratios from these values (test/contrast.test.ts), so a change that breaks one fails there. `faint` is the
+ * ratios from these values (test/theme.test.ts), so a change that breaks one fails there. `faint` is the
  * quietest text: not for pills. Brand values (accent, accent-ink, the logo) never change with the theme.
  */
 @theme {
@@ -91,10 +91,28 @@
     animation: dialog-in 0.18s ease-out;
   }
 
+  /* On phones a sheet comes up from the bottom edge. */
+  @media (width < 40rem) and (prefers-reduced-motion: no-preference) {
+    dialog[data-sheet][open] {
+      animation: sheet-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     dialog[open] {
       animation: none;
     }
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(40%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -114,6 +132,11 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* A row that scrolls sideways fades out where it's cut off. */
+@utility fade-right {
+  mask-image: linear-gradient(to right, black calc(100% - 22px), transparent);
 }
 
 /* Fades the bottom of clipped text previews. */

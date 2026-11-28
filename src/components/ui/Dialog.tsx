@@ -7,12 +7,16 @@ interface ModalProps {
   onClose: () => void
   /** What a screen reader calls it. */
   label: string
+  /** On phones: a sheet that comes up from the bottom edge, as wide as the screen. */
+  sheet?: boolean
   children: ReactNode
   className?: string
 }
 
+const SHEET = 'max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0'
+
 /** A bare native <dialog>: focus trapping, Escape and the inert background come from the browser. */
-export function Modal({ open, onClose, label, children, className }: ModalProps) {
+export function Modal({ open, onClose, label, sheet, children, className }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -32,6 +36,7 @@ export function Modal({ open, onClose, label, children, className }: ModalProps)
     <dialog
       ref={ref}
       aria-label={label}
+      data-sheet={sheet || undefined}
       onClose={() => {
         // (The event comes a moment later: ignore it if the dialog has been opened again since.)
         if (!ref.current?.open) onClose()
@@ -43,7 +48,7 @@ export function Modal({ open, onClose, label, children, className }: ModalProps)
       onClick={(event) => {
         if (event.target === ref.current) onClose()
       }}
-      className={cn('m-auto border p-0 text-fg shadow-2xl', className)}
+      className={cn('m-auto border p-0 text-fg shadow-2xl', className, sheet && SHEET)}
     >
       {open && children}
     </dialog>

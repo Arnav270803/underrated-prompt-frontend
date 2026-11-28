@@ -18,9 +18,9 @@ interface Note {
   problem?: boolean
 }
 
-/** The phone's own share sheet, where there is one that takes images. On a desktop, download and copy come first. */
-const canShare = (file: File) =>
-  window.matchMedia('(pointer: coarse)').matches && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
+/** Web Share, wherever it takes files. On a phone it's the main button; on a desktop, Download is. */
+const canShare = (file: File) => typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
+const isTouch = () => window.matchMedia('(pointer: coarse)').matches
 const canCopy = () => typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function'
 
 /** Shows the exact image before it goes anywhere. It's made here, and nothing is uploaded. */
@@ -67,6 +67,8 @@ export function ShareTasteDialog({ taste, open, onClose }: { taste: Taste; open:
     }
   }
 
+  const shareable = image && canShare(image.file)
+  const shareFirst = shareable && isTouch()
   return (
     <Dialog open={open} onClose={onClose} title="Share your taste" description="This is the image. It's made in your browser, and nothing is uploaded." className="max-h-[calc(100dvh-24px)] w-[min(420px,calc(100vw-32px))] overflow-y-auto">
       {failed ? (
@@ -83,8 +85,8 @@ export function ShareTasteDialog({ taste, open, onClose }: { taste: Taste; open:
             )}
           </div>
           <div className="mt-5 flex flex-wrap justify-center gap-2" aria-busy={!image}>
-            {image && canShare(image.file) && (
-              <Button variant="primary" onClick={() => void share(image.file)}>
+            {shareable && (
+              <Button variant={shareFirst ? 'primary' : 'outline'} className={shareFirst ? undefined : 'order-last'} onClick={() => void share(image.file)}>
                 <Share2 className="size-4" aria-hidden /> Share
               </Button>
             )}
@@ -92,7 +94,7 @@ export function ShareTasteDialog({ taste, open, onClose }: { taste: Taste; open:
               href={image?.url}
               download={image?.file.name}
               aria-disabled={!image}
-              className={buttonClass(image && canShare(image.file) ? 'secondary' : 'primary', 'md', image ? undefined : 'pointer-events-none opacity-50')}
+              className={buttonClass(shareFirst ? 'secondary' : 'primary', 'md', image ? undefined : 'pointer-events-none opacity-50')}
             >
               <Download className="size-4" aria-hidden /> Download
             </a>

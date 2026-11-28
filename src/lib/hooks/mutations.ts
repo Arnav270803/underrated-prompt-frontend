@@ -52,14 +52,14 @@ export function useToggleLike() {
     mutationFn: ({ prompt, like }: { prompt: Prompt; like: boolean }) =>
       asVisitor(queryClient, () => (like ? api.like(prompt.id, getVisitorId()) : api.unlike(prompt.id, getVisitorId()))),
     onMutate: ({ prompt, like }) => {
-      if (like) likedIds.add(prompt.id)
-      else likedIds.remove(prompt.id)
+      if (like) likedIds.add(prompt)
+      else likedIds.remove(prompt)
       setPromptStats(queryClient, prompt.id, (s) => ({ ...s, likes: Math.max(0, s.likes + (like ? 1 : -1)) }))
     },
     onSuccess: (stats, { prompt }) => setPromptStats(queryClient, prompt.id, () => stats),
     onError: (_error, { prompt, like }) => {
-      if (like) likedIds.remove(prompt.id)
-      else likedIds.add(prompt.id)
+      if (like) likedIds.remove(prompt)
+      else likedIds.add(prompt)
       setPromptStats(queryClient, prompt.id, (s) => ({ ...s, likes: Math.max(0, s.likes + (like ? -1 : 1)) }))
     },
   })
@@ -71,7 +71,7 @@ export function useRecordCopy() {
   return useMutation({
     mutationFn: async (prompt: Prompt) => {
       if (copiedIds.has(prompt.id)) return null
-      copiedIds.add(prompt.id)
+      copiedIds.add(prompt)
       return asVisitor(queryClient, () => api.recordCopy(prompt.id, getVisitorId()))
     },
     onSuccess: (stats, prompt) => {

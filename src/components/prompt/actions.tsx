@@ -71,7 +71,7 @@ export function BookmarkButton({ prompt, withLabel = false, disabled }: { prompt
   const saved = isSaved(prompt.id)
 
   const onClick = () => {
-    const nowSaved = toggle(prompt.id)
+    const nowSaved = toggle(prompt)
     if (nowSaved) toast({ title: 'Saved', description: 'Find it under Saved. It stays in this browser.', tone: 'info' })
   }
 

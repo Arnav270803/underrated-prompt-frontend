@@ -1,12 +1,11 @@
-import { Bookmark, Compass, Hammer, Heart, type LucideIcon } from 'lucide-react'
+import { Bookmark, Compass, Hammer, type LucideIcon, Wrench } from 'lucide-react'
 import { m } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { Skeleton } from '@/components/ui/misc'
+import type { Prompt } from '@/lib/api/types'
 import { TYPE_BY_ID } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
-import { useSignals } from '@/lib/hooks/local'
-import { useSearchIndex } from '@/lib/hooks/queries'
+import { useTasteInputs } from '@/lib/hooks/local'
 import { readTaste, ROLE_LABEL, type RoleId, type Taste } from '@/lib/taste'
 import { drawTasteArt } from '@/lib/taste-art'
 import { ShareTasteDialog } from './ShareTasteDialog'
@@ -14,25 +13,17 @@ import { ShareTasteDialog } from './ShareTasteDialog'
 const PANEL = 'rounded-2xl border border-line bg-card p-5 sm:p-6'
 
 /**
- * "Your taste", on the Saved page: made from what this browser has saved, liked and copied, in this browser. It
- * sends nothing; the only thing that can leave is the image, when its owner shares it.
+ * "Your taste", on the Saved page: made in this browser from what it has copied, used, saved, liked and opened. No
+ * request, no sign-in; the only thing that can leave is the image, when its owner shares it.
+ * `prompts`: ones the page has loaded anyway (for lists older than the notes the taste is made from).
  */
-export function TastePanel({ className }: { className?: string }) {
-  const { saved, liked, copied } = useSignals()
-  const any = saved.length + liked.length + copied.length > 0
-  const { data, isPending, isError } = useSearchIndex(any)
-  const result = useMemo(() => (data ? readTaste({ saved, liked, copied }, data.items) : null), [data, saved, liked, copied])
-
-  if (!any) return <Locked className={className} />
-  if (isPending) return <Skeleton className={cn('h-[262px] rounded-2xl', className)} />
-  // The list below says what went wrong and has the button to try again.
-  if (isError || !result) return null
-  return result.ready ? <TasteCard taste={result.taste} className={className} /> : <Locked have={result.have} need={result.need} className={className} />
+export function TastePanel({ prompts, className }: { prompts?: readonly Prompt[]; className?: string }) {
+  const { signals, traits } = useTasteInputs(prompts)
+  const taste = useMemo(() => readTaste(signals, traits), [signals, traits])
+  return taste ? <TasteCard taste={taste} className={className} /> : <NoTaste className={className} />
 }
 
-/** Not enough to go on yet. `need` is unknown until something has been saved, liked or copied. */
-function Locked({ have = 0, need, className }: { have?: number; need?: number; className?: string }) {
-  const more = (need ?? 0) - have
+function NoTaste({ className }: { className?: string }) {
   return (
     <section aria-labelledby="taste-heading" className={cn(PANEL, 'flex items-center gap-5', className)}>
       <span aria-hidden className="hidden size-12 shrink-0 place-items-center rounded-xl border border-line-2 bg-inset text-muted sm:grid">
@@ -43,30 +34,23 @@ function Locked({ have = 0, need, className }: { have?: number; need?: number; c
           Your taste
         </h2>
         <p className="mt-1 text-[14px] leading-relaxed text-muted">
-          {need
-            ? `Save, like or copy ${more} more ${more === 1 ? 'prompt' : 'prompts'} and it shows up here. Only in this browser.`
-            : 'Save, like or copy a few prompts and it shows up here. Only in this browser.'}
+          Nothing to go on yet. Open, like, copy or save a few prompts and it shows up here: a name, your mix, and an image to share if you
+          want to. Only in this browser.
         </p>
       </div>
-      {need !== undefined && need > 1 && (
-        <p className="flex shrink-0 items-center gap-1.5">
-          <span className="sr-only">
-            {have} of {need}
-          </span>
-          {Array.from({ length: need }, (_, i) => (
-            <span key={i} aria-hidden className={cn('h-2 w-6 rounded-full', i < have ? 'bg-accent' : 'bg-accent/20')} />
-          ))}
-        </p>
-      )}
     </section>
   )
 }
 
-const ROLE_ICON: Record<RoleId, LucideIcon> = { maker: Hammer, collector: Bookmark, fan: Heart, explorer: Compass }
+const ROLE_ICON: Record<RoleId, LucideIcon> = { maker: Hammer, collector: Bookmark, explorer: Compass }
+
+/** With fewer prompts than this it's a first impression, and says so. */
+const EARLY = 3
 
 function TasteCard({ taste, className }: { taste: Taste; className?: string }) {
   const [sharing, setSharing] = useState(false)
   const RoleIcon = ROLE_ICON[taste.role]
+  const chip = 'flex items-center gap-1.5 rounded-lg border border-line bg-inset px-2.5 py-1 text-[13px] text-fg-2 transition-colors hover:border-line-3 hover:text-fg'
   return (
     <section aria-labelledby="taste-heading" className={cn(PANEL, className)}>
       <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(270px,340px)]">
@@ -90,14 +74,16 @@ function TasteCard({ taste, className }: { taste: Taste; className?: string }) {
               </p>
               <p className="mt-2.5 max-w-[42ch] text-[14.5px] leading-relaxed text-fg-2 sm:mt-3 sm:text-[15.5px]">{taste.summary}</p>
               <p className="mt-2 text-[12.5px] text-muted">
-                From {taste.prompts} {taste.prompts === 1 ? 'prompt' : 'prompts'} you saved, liked or copied
+                {taste.prompts < EARLY
+                  ? `From ${taste.prompts === 1 ? 'one prompt' : `${taste.prompts} prompts`} so far. It sharpens as you go.`
+                  : `From ${taste.prompts} prompts you opened, liked, copied or saved`}
               </p>
             </div>
           </div>
         </div>
 
         <div className="lg:border-l lg:border-line lg:pl-8">
-          <ul aria-label="What you go for" className="space-y-3">
+          <ul aria-label="Your categories" className="space-y-3">
             {taste.shares.map(({ type, percent }, i) => (
               <li key={type}>
                 <p className="flex justify-between text-[14px]">
@@ -117,14 +103,21 @@ function TasteCard({ taste, className }: { taste: Taste; className?: string }) {
             ))}
           </ul>
           {taste.rest > 0 && <p className="mt-2 text-[12.5px] text-muted">And {taste.rest}% of everything else</p>}
-          {taste.tags.length > 0 && (
-            <ul aria-label="Your tags" className="mt-4 flex flex-wrap gap-2">
-              {taste.tags.map((tag) => (
+          {(taste.tool || taste.tags.length > 0) && (
+            <ul aria-label="Your tool and tags" className="mt-4 flex flex-wrap gap-2">
+              {taste.tool && (
+                <li>
+                  <Link to={`/?q=${encodeURIComponent(taste.tool)}`} className={chip}>
+                    <Wrench className="size-[13px] text-accent" strokeWidth={2.2} aria-hidden />
+                    <span className="sr-only">Your tool: </span>
+                    {taste.tool}
+                  </Link>
+                </li>
+              )}
+              {/* One row with the tool; the sentence names the third. */}
+              {taste.tags.slice(0, 2).map((tag) => (
                 <li key={tag}>
-                  <Link
-                    to={`/?q=${encodeURIComponent(tag)}`}
-                    className="block rounded-lg border border-line bg-inset px-2.5 py-1 text-[13px] text-fg-2 transition-colors hover:border-line-3 hover:text-fg"
-                  >
+                  <Link to={`/?q=${encodeURIComponent(tag)}`} className={chip}>
                     #{tag}
                   </Link>
                 </li>
@@ -160,5 +153,5 @@ function TasteArt({ taste, className }: { taste: Taste; className?: string }) {
     }
   }, [taste])
   const mix = taste.shares.map(({ type, percent }) => `${TYPE_BY_ID[type].label} ${percent}%`).join(', ')
-  return <canvas ref={ref} width={ART_SIZE} height={ART_SIZE} role="img" aria-label={`Clay bowls, one for each type: ${mix}`} className={className} />
+  return <canvas ref={ref} width={ART_SIZE} height={ART_SIZE} role="img" aria-label={`Clay bowls, one for each category: ${mix}`} className={className} />
 }

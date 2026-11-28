@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { LogoMark } from './components/brand/Logo'
+import { FinderLink } from './components/finder/Finder'
 import { AppShell } from './components/layout/AppShell'
 import PromptsPage from './pages/PromptsPage'
 import { RouteError } from './pages/RouteError'
@@ -26,7 +27,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: PromptsPage },
       { path: 'trending', lazy: page(() => import('./pages/TrendingPage')) },
-      { path: 'find', lazy: page(() => import('./pages/FindPage')) },
+      { path: 'find', Component: FinderLink },
       { path: 'p/:slug', lazy: page(() => import('./pages/PromptPage')) },
       { path: 'u/:handle', lazy: page(() => import('./pages/CreatorPage')) },
       { path: 'skills', lazy: page(() => import('./pages/SkillsPage')) },

@@ -7,6 +7,7 @@ export const qk = {
   related: (id: string) => ['related', id] as const,
   searchIndex: ['search-index'] as const,
   searchEngine: ['search-engine'] as const,
+  finderTools: (make: string) => ['finder-tools', make] as const,
   siteStats: ['site-stats'] as const,
   creator: (handle: string) => ['creator', handle] as const,
   me: (userId: string | undefined) => ['me', userId] as const,
@@ -16,4 +17,4 @@ export const qk = {
 }
 
 /** Everything that shows published prompts; refreshed after an approval or removal. */
-export const PUBLIC_DATA_KEYS = [['feed'], ['trending'], ['related'], ['search-index'], ['search-engine'], ['creator']]
+export const PUBLIC_DATA_KEYS = [['feed'], ['trending'], ['related'], ['search-index'], ['search-engine'], ['creator'], ['finder-tools']]

@@ -1,20 +1,32 @@
 /**
- * Your taste: what this browser has saved, liked and copied, summed up in a name, a sentence and a few bars.
- * Worked out in the browser from the search index. Nothing is sent or stored; it's recomputed when the page opens.
+ * Your taste: what this browser has copied, used, saved, liked and opened, summed up in a name, a sentence and a few
+ * bars. Worked out from localStorage alone (src/lib/hooks/local.ts): no request, no account, nothing sent.
  *
  * Pure functions, no I/O: tested by test/taste.test.ts (`npm test`).
  */
-import type { Prompt, PromptType } from './api/types'
+import type { PromptType } from './api/types'
 
-export interface TasteSignals {
-  saved: readonly string[]
-  liked: readonly string[]
-  copied: readonly string[]
+/** What the taste needs to know about a prompt. */
+export interface PromptTraits {
+  type: PromptType
+  tools: readonly string[]
+  tags: readonly string[]
 }
 
-export type RoleId = 'maker' | 'collector' | 'fan' | 'explorer'
+/** The prompts (by ID) this browser has done each thing with. */
+export interface TasteSignals {
+  copied: readonly string[]
+  /** Opened in an AI tool from here ("Open in ChatGPT"). */
+  used: readonly string[]
+  saved: readonly string[]
+  liked: readonly string[]
+  /** Their page was opened. */
+  opened: readonly string[]
+}
 
-export const ROLE_LABEL: Record<RoleId, string> = { maker: 'Maker', collector: 'Collector', fan: 'Fan', explorer: 'Explorer' }
+export type RoleId = 'maker' | 'collector' | 'explorer'
+
+export const ROLE_LABEL: Record<RoleId, string> = { maker: 'Maker', collector: 'Collector', explorer: 'Explorer' }
 
 export interface TasteShare {
   type: PromptType
@@ -28,67 +40,64 @@ export interface Taste {
   role: RoleId
   /** "You copy more than you save, and you love travel and portrait prompts." */
   summary: string
-  /** The top types, biggest first (at most TOP_TYPES). */
+  /** The top categories, biggest first (at most TOP_TYPES). */
   shares: TasteShare[]
-  /** What all other types add up to: 100 minus the shares. */
+  /** What all other categories add up to: 100 minus the shares. */
   rest: number
+  /** The tool that comes up most. */
+  tool: string | null
   /** The tags that come up most (at most TOP_TAGS). */
   tags: string[]
   /** How many prompts it's made from. */
   prompts: number
 }
 
-/** `need` prompts saved, liked or copied show your taste; `have` so far. */
-export type TasteResult = { ready: true; taste: Taste } | { ready: false; have: number; need: number }
-
-/** A copied prompt was used, a saved one is meant to be, a liked one was enjoyed. */
-const WEIGHT = { copied: 3, saved: 2, liked: 1 } as const
+/** A prompt copied or opened in a tool was used; a saved one is meant to be; a liked one was enjoyed; an opened one was looked at. */
+const WEIGHT: Record<keyof TasteSignals, number> = { copied: 6, used: 6, saved: 4, liked: 2, opened: 1 }
+const SIGNALS = Object.keys(WEIGHT) as Array<keyof TasteSignals>
 export const TOP_TYPES = 3
 export const TOP_TAGS = 3
-const PROMPTS_NEEDED = 3
 
-/** A taste needs a few prompts to mean anything (or all of them, on a site with fewer). */
-export function promptsNeeded(catalogSize: number): number {
-  return Math.max(1, Math.min(PROMPTS_NEEDED, catalogSize))
-}
-
-export function readTaste(signals: TasteSignals, prompts: readonly Prompt[]): TasteResult {
-  const byId = new Map(prompts.map((prompt) => [prompt.id, prompt]))
-  const weights = new Map<Prompt, number>()
-  // Prompts no longer on the site don't count; neither does the same ID twice.
-  const add = (ids: readonly string[], weight: number): number => {
-    const known = new Set(ids.flatMap((id) => byId.get(id) ?? []))
-    for (const prompt of known) weights.set(prompt, (weights.get(prompt) ?? 0) + weight)
-    return known.size
+/** null: no history yet. IDs nothing is known about are left out, and an ID listed twice counts once. */
+export function readTaste(signals: TasteSignals, traits: ReadonlyMap<string, PromptTraits>): Taste | null {
+  const weights = new Map<string, number>()
+  const known = {} as Record<keyof TasteSignals, Set<string>>
+  for (const signal of SIGNALS) {
+    known[signal] = new Set(signals[signal].filter((id) => traits.has(id)))
+    for (const id of known[signal]) weights.set(id, (weights.get(id) ?? 0) + WEIGHT[signal])
   }
-  const copied = add(signals.copied, WEIGHT.copied)
-  const saved = add(signals.saved, WEIGHT.saved)
-  const liked = add(signals.liked, WEIGHT.liked)
-
-  const need = promptsNeeded(prompts.length)
-  if (weights.size < need) return { ready: false, have: weights.size, need }
+  if (!weights.size) return null
 
   const types = new Map<PromptType, number>()
+  const tools = new Map<string, number>()
   const tags = new Map<string, number>()
-  for (const [prompt, weight] of weights) {
-    types.set(prompt.type, (types.get(prompt.type) ?? 0) + weight)
-    for (const tag of new Set(prompt.tags)) tags.set(tag, (tags.get(tag) ?? 0) + weight)
+  const add = <T>(map: Map<T, number>, key: T, weight: number) => map.set(key, (map.get(key) ?? 0) + weight)
+  for (const [id, weight] of weights) {
+    const prompt = traits.get(id)!
+    add(types, prompt.type, weight)
+    for (const tool of new Set(prompt.tools)) add(tools, tool, weight)
+    for (const tag of new Set(prompt.tags)) add(tags, tag, weight)
   }
-  const all = percentages(types)
-  const shares = all.slice(0, TOP_TYPES)
+
+  const shares = percentages(types).slice(0, TOP_TYPES)
   const topTags = ranked(tags).slice(0, TOP_TAGS)
-  const role = roleOf(copied, saved, liked)
+  const counts: RoleCounts = {
+    copied: known.copied.size,
+    makes: new Set([...known.copied, ...known.used]).size,
+    saves: known.saved.size,
+    categories: types.size,
+    top: shares[0]!.percent,
+  }
+  const role = roleOf(counts)
   return {
-    ready: true,
-    taste: {
-      vibe: vibeOf(types, tags),
-      role,
-      summary: `${habit(role, copied, saved, liked)}, and you love ${subject(topTags, shares)}.`,
-      shares,
-      rest: 100 - shares.reduce((sum, share) => sum + share.percent, 0),
-      tags: topTags,
-      prompts: weights.size,
-    },
+    vibe: vibeOf(types, tags),
+    role,
+    summary: `${habit(role, counts)}, and you love ${subject(topTags, shares)}.`,
+    shares,
+    rest: 100 - shares.reduce((sum, share) => sum + share.percent, 0),
+    tool: ranked(tools)[0] ?? null,
+    tags: topTags,
+    prompts: weights.size,
   }
 }
 
@@ -111,41 +120,57 @@ export function percentages(weights: ReadonlyMap<PromptType, number>): TasteShar
   return shares.map(({ type, percent }) => ({ type, percent })).sort((a, b) => b.percent - a.percent)
 }
 
-/* ---------------------------------------------------------------- the role: what you do most */
+/* ---------------------------------------------------------------- the type: Maker, Collector or Explorer */
 
-export function roleOf(copied: number, saved: number, liked: number): RoleId {
-  const most = Math.max(copied, saved, liked)
-  if ([copied, saved, liked].filter((count) => count === most).length > 1) return 'explorer'
-  return copied === most ? 'maker' : saved === most ? 'collector' : 'fan'
+export interface RoleCounts {
+  copied: number
+  /** Prompts copied or used (one that was both counts once). */
+  makes: number
+  saves: number
+  /** How many categories, and the biggest one's share in percent. */
+  categories: number
+  top: number
 }
 
-/** "You copy more than you save": what you do most, against what you do next most. */
-export function habit(role: RoleId, copied: number, saved: number, liked: number): string {
+/** An Explorer goes for at least this many categories, with none above this share. */
+export const EXPLORER_CATEGORIES = 4
+export const EXPLORER_TOP_SHARE = 40
+
+const isBroad = ({ categories, top }: RoleCounts) => categories >= EXPLORER_CATEGORIES && top <= EXPLORER_TOP_SHARE
+
+/**
+ * Explorer: breadth across categories (or only looking and liking so far). Otherwise Maker when copies and uses
+ * dominate, Collector when saves do. A tie goes to Maker: using a prompt says more than keeping it.
+ */
+export function roleOf(counts: RoleCounts): RoleId {
+  if (isBroad(counts) || counts.makes + counts.saves === 0) return 'explorer'
+  return counts.makes >= counts.saves ? 'maker' : 'collector'
+}
+
+/** "You copy more than you save". */
+export function habit(role: RoleId, counts: RoleCounts): string {
+  const { copied, makes, saves, categories } = counts
+  // "copy" while every use was a copy, so the sentence never claims more copies than there were.
+  const verb = makes === copied ? 'copy' : 'use'
   switch (role) {
     case 'maker':
-      if (!saved && !liked) return 'You copy without hesitating'
-      return saved >= liked ? 'You copy more than you save' : 'You copy more than you like'
+      if (!saves) return makes === copied ? 'You copy without hesitating' : 'You put prompts straight to work'
+      return makes === saves ? `You ${verb} as much as you save` : `You ${verb} more than you save`
     case 'collector':
-      if (!copied && !liked) return 'You save for later'
-      return copied >= liked ? 'You save more than you copy' : 'You save more than you like'
-    case 'fan':
-      if (!copied && !saved) return 'You know what you like'
-      return copied >= saved ? 'You like more than you copy' : 'You like more than you save'
+      return makes ? `You save more than you ${verb}` : 'You save for later'
     case 'explorer':
-      if (copied === saved && saved === liked) return 'You copy, save and like in equal measure'
-      if (copied === saved) return 'You copy as much as you save'
-      return copied === liked ? 'You copy as much as you like' : 'You save as much as you like'
+      return isBroad(counts) ? `You explore ${categories} kinds of prompts` : 'You look before you pick'
   }
 }
 
-/** "travel, portrait and cinematic prompts": the top tags, or the top types when nothing is tagged. */
+/** "travel, portrait and cinematic prompts": the top tags, or the top categories when nothing is tagged. */
 function subject(tags: readonly string[], shares: readonly TasteShare[]): string {
   const words = tags.length ? tags.map((tag) => tag.replaceAll('-', ' ')) : shares.map((share) => share.type).filter((type) => type !== 'other')
   if (!words.length) return 'all kinds of prompts'
   return `${words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]} prompts`
 }
 
-/* ---------------------------------------------------------------- the vibe: what it's about */
+/* ---------------------------------------------------------------- the vibe: the fun half of the name */
 
 /** The words (tags, or parts of them) each vibe goes by. Each word belongs to one vibe. */
 export const VIBES: ReadonlyArray<{ name: string; words: readonly string[] }> = [
@@ -170,7 +195,7 @@ export const VIBES: ReadonlyArray<{ name: string; words: readonly string[] }> = 
 
 const VIBE_OF_WORD = new Map(VIBES.flatMap(({ name, words }) => words.map((word) => [word, name] as const)))
 
-/** When the tags say little, the types do. */
+/** When the tags say little, the categories do. */
 const VIBE_OF_TYPE: Record<PromptType, string> = {
   image: 'Golden-hour',
   video: 'Big-screen',
@@ -183,7 +208,7 @@ const VIBE_OF_TYPE: Record<PromptType, string> = {
   fun: 'Wildcard',
   other: 'Free-range',
 }
-/** A type counts for this much of a tag. */
+/** A category counts for this much of a tag. */
 const TYPE_VIBE_WEIGHT = 0.5
 
 export function vibeOf(types: ReadonlyMap<PromptType, number>, tags: ReadonlyMap<string, number>): string {

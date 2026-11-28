@@ -1,40 +1,78 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '../api'
 import type { Prompt, TypeFilter } from '../api/types'
-import { type FinderAnswers, MAKE_BY_ID, type MakeId, pickSurprise } from '../finder'
+import { DEFAULT_SORT } from '../catalog'
+import { type FinderAnswers, MAKE_BY_ID, type MakeId, pickSurprise, toolsIn } from '../finder'
 import { promptPath } from '../prompt-utils'
 import { qk } from './keys'
 import { knownIds } from './local'
+
+/* ---------------------------------------------------------------- open and closed */
 
 /** How the finder was opened: the answers so far, and the question to start at. */
 export interface FinderOpening {
   answers: FinderAnswers
   step: number
+  /** It has a history entry of its own (opened from a page), so closing it goes back. */
+  pushed?: boolean
 }
 
 /**
- * The finder is open when the current history entry says so, on whatever page it was opened from. So Back (the
- * phone's back gesture too) closes it, and closing it goes back.
+ * The finder is open when the current history entry says so. So Back (the phone's back gesture too) closes it, and
+ * closing it goes back. A link straight to the finder (/find) has nothing to go back to: closing just removes it.
  */
 export function useFinder() {
   const location = useLocation()
   const navigate = useNavigate()
   const { pathname, search, hash } = location
   const opening = (location.state as { finder?: FinderOpening } | null)?.finder ?? null
+  const pushed = opening?.pushed === true
 
   const open = useCallback(
     (answers: FinderAnswers = {}, step = 0) => {
-      const finder: FinderOpening = { answers, step }
+      const finder: FinderOpening = { answers, step, pushed: true }
       void navigate({ pathname, search, hash }, { state: { finder }, preventScrollReset: true })
     },
     [navigate, pathname, search, hash],
   )
-  const close = useCallback(() => void navigate(-1), [navigate])
+  const close = useCallback(() => {
+    if (pushed) void navigate(-1)
+    else void navigate({ pathname, search, hash }, { replace: true, preventScrollReset: true })
+  }, [navigate, pushed, pathname, search, hash])
 
   return { opening, open, close }
 }
+
+/* ---------------------------------------------------------------- the tools on offer */
+
+const typesOf = (make: MakeId | undefined): readonly TypeFilter[] => (make ? MAKE_BY_ID[make].types : ['all'])
+
+/** Pages of each list read for the tools. 100 prompts of a kind name every tool in real use. */
+const TOOL_PAGES = 5
+
+/** The tools the published prompts of a kind name, most used first. Reads the same feed files as the grid. */
+export function useFinderTools(make: MakeId | undefined) {
+  return useQuery({
+    queryKey: qk.finderTools(make ?? 'all'),
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const read = (type: TypeFilter, page: number) => api.getFeed({ sort: DEFAULT_SORT, type, page })
+      const lists = await Promise.all(
+        typesOf(make).map(async (type) => {
+          const first = await read(type, 1)
+          const pages = first.nextPage ? Math.min(TOOL_PAGES, Math.ceil(first.total / first.items.length)) : 1
+          const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => read(type, i + 2)))
+          return [first, ...rest].flatMap((page) => page.items)
+        }),
+      )
+      return toolsIn(lists.flat())
+    },
+  })
+}
+
+/* ---------------------------------------------------------------- surprise me */
 
 /** Takes turns: the best of each list first. */
 function interleave(lists: Prompt[][]): Prompt[] {
@@ -46,9 +84,9 @@ function interleave(lists: Prompt[][]): Prompt[] {
 const surprised = new Set<string>()
 
 /**
- * "Surprise me": opens one of the most underrated prompts this browser hasn't saved, liked or copied. Reads the
- * first page of the Underrated list (of that kind, if the first question was answered). `problem` says what went
- * wrong, for showing next to the button (a toast would be behind the finder).
+ * "Surprise me": opens one of the most underrated prompts this browser doesn't know. Reads the first page of the
+ * Underrated feed (of that kind, if the first question was answered). `problem` says what went wrong, for showing
+ * next to the button (a toast would be behind the finder).
  */
 export function useSurprise() {
   const queryClient = useQueryClient()
@@ -63,8 +101,8 @@ export function useSurprise() {
       setPending(true)
       setProblem(null)
       try {
-        let candidates = make ? await underrated(MAKE_BY_ID[make].types) : []
-        if (!candidates.length) candidates = await underrated(['all'])
+        let candidates = await underrated(typesOf(make))
+        if (!candidates.length && make) candidates = await underrated(['all'])
         const prompt = pickSurprise(candidates, new Set([...knownIds(), ...surprised]))
         if (!prompt) {
           setProblem('There are no prompts yet. Be the first to share one.')
