@@ -99,7 +99,8 @@ export default function FindPage() {
 function describe({ exact, close, others }: ReturnType<typeof findPrompts>, answers: FinderAnswers): string {
   const noun = answers.make ? `${MAKE_BY_ID[answers.make].noun} ` : ''
   if (!answers.make && !answers.ai && !answers.want) return 'Three quick questions, then the prompts that fit. Until then, the most popular ones.'
-  if (exact.length) return `${exact.length === 1 ? `1 ${noun}prompt fits` : `${exact.length} ${noun}prompts fit`} your answers, best first.`
+  if (exact.length === 1) return `1 ${noun}prompt fits your answers.`
+  if (exact.length) return `${exact.length} ${noun}prompts fit your answers, best first.`
   if (close.length) return 'Nothing fits every answer yet. These come closest.'
   if (others.length) return `No ${noun}prompts yet, so here is what else people like. Know a good one? Share it.`
   return 'Nothing here yet.'
