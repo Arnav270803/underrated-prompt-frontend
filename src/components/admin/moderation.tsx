@@ -35,7 +35,7 @@ export function RemovePromptButton({
       {
         onSuccess: () => {
           setOpen(false)
-          toast({ title: 'Removed', description: `“${title}” disappears from the site within a minute.`, tone: 'info' })
+          toast({ title: 'Removed', description: `“${title}” disappears from the site within a minute or two.`, tone: 'info' })
           onRemoved?.()
         },
         onError: (error) => toast({ title: "Couldn't remove it", description: errorText(error), tone: 'error' }),

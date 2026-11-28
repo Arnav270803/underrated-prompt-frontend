@@ -7,13 +7,14 @@ import { PromptGrid, PromptGridSkeleton } from '@/components/prompt/PromptCard'
 import { buttonClass } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/misc'
 import type { SortKey, TypeFilter } from '@/lib/api/types'
-import { PROMPT_TYPES, SORTS, TYPE_BY_ID } from '@/lib/catalog'
+import { DEFAULT_SORT, PROMPT_TYPES, SORTS, TYPE_BY_ID } from '@/lib/catalog'
 import { useFeed } from '@/lib/hooks/queries'
 import { useSearch } from '@/lib/hooks/search'
 
 const parseType = (value: string | null): TypeFilter =>
   PROMPT_TYPES.some((t) => t.id === value) ? (value as TypeFilter) : 'all'
-const parseSort = (value: string | null): SortKey => (SORTS.some((s) => s.id === value) ? (value as SortKey) : 'trending')
+/** All (and each type) defaults to Popular: every published prompt, most viewed, liked and copied first. */
+const parseSort = (value: string | null): SortKey => (SORTS.some((s) => s.id === value) ? (value as SortKey) : DEFAULT_SORT)
 
 export default function PromptsPage() {
   const [params, setParams] = useSearchParams()
@@ -39,7 +40,7 @@ export default function PromptsPage() {
         sort={sort}
         searching={Boolean(query)}
         onType={(t) => update('type', t === 'all' ? null : t)}
-        onSort={(s) => update('sort', s === 'trending' ? null : s)}
+        onSort={(s) => update('sort', s === DEFAULT_SORT ? null : s)}
       />
       {query ? <SearchResults query={query} type={type} /> : <Feed sort={sort} type={type} />}
     </>

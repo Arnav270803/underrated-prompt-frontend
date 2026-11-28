@@ -35,7 +35,14 @@ export default function AdminPage() {
   const approve = (item: QueueItem) =>
     moderate.mutate(
       { id: item.submission.id, action: 'approve' },
-      { onSuccess: () => toast({ title: 'Published', description: `“${item.submission.title}” is live in the feeds.` }) },
+      {
+        onSuccess: () =>
+          toast({
+            title: 'Approved',
+            // The publisher puts it out on its next run (every minute); open lists refresh by themselves.
+            description: `“${item.submission.title}” goes live on All and in its category within a minute or two.`,
+          }),
+      },
     )
 
   // Keyboard review: J/K to move, A to approve, R to reject.

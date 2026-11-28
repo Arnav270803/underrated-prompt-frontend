@@ -16,6 +16,20 @@ function refreshPublicData(queryClient: QueryClient) {
   return Promise.all(PUBLIC_DATA_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 }
 
+/** When to read the public lists again after an approval or removal (see below). */
+const AFTER_PUBLISH_MS = [40_000, 80_000, 140_000]
+
+/**
+ * An approval or removal reaches the public files on the publisher's next run (it runs every minute), and the CDN
+ * takes up to about 30 s more to hand out the new lists. Reading them only straight away would show (and keep)
+ * the lists from before the change: a new prompt missing from All. So they're read now and again a few times
+ * after, and whatever is on screen, All included, catches up by itself.
+ */
+function refreshPublicDataAfterPublish(queryClient: QueryClient) {
+  for (const delay of AFTER_PUBLISH_MS) setTimeout(() => void refreshPublicData(queryClient), delay)
+  return refreshPublicData(queryClient)
+}
+
 /**
  * An anonymous action (like, copy, report): the server only accepts it from a browser it has registered, so
  * register first if this browser never has, and once more if the server has forgotten it (a data reset).
@@ -112,7 +126,7 @@ export function useDeleteSubmission() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.mySubmissions(session?.userId) }),
         queryClient.invalidateQueries({ queryKey: qk.queue }),
-        refreshPublicData(queryClient),
+        refreshPublicDataAfterPublish(queryClient),
       ]),
   })
 }
@@ -123,11 +137,12 @@ export function useModerate() {
   return useMutation({
     mutationFn: ({ id, action, reason }: { id: string; action: 'approve' | 'reject'; reason?: string }) =>
       action === 'approve' ? api.approve(id) : api.reject(id, reason?.trim() ?? ''),
-    onSuccess: () =>
+    onSuccess: (_result, { action }) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.queue }),
         queryClient.invalidateQueries({ queryKey: ['my-submissions'] }),
-        refreshPublicData(queryClient),
+        // A rejected prompt was never public: nothing on the site changes.
+        action === 'approve' ? refreshPublicDataAfterPublish(queryClient) : undefined,
       ]),
   })
 }
@@ -141,7 +156,7 @@ export function useRemovePrompt() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.reports }),
         queryClient.removeQueries({ queryKey: qk.prompt(id) }),
-        refreshPublicData(queryClient),
+        refreshPublicDataAfterPublish(queryClient),
       ]),
   })
 }

@@ -133,6 +133,8 @@ const hoursSince = (iso: string, now: number) => Math.max(0, (now - Date.parse(i
 const engagement = (p: Prompt) => p.stats.likes + 2 * p.stats.copies
 
 const SCORERS: Record<SortKey, (p: Prompt, now: number) => number> = {
+  // As the backend's publisher (src/core/ranking.ts): views + 3 × likes + 6 × copies.
+  popular: (p) => p.stats.views + 3 * p.stats.likes + 6 * p.stats.copies,
   trending: (p, now) => engagement(p) / Math.pow(hoursSince(p.publishedAt, now) + 2, 1.3),
   underrated: (p) => (engagement(p) + 1) / (p.stats.views + 120),
   copied: (p) => p.stats.copies,
@@ -140,10 +142,11 @@ const SCORERS: Record<SortKey, (p: Prompt, now: number) => number> = {
   new: (p) => Date.parse(p.publishedAt),
 }
 
+/** Every prompt stays; a tie goes to the newer one. */
 function sortPrompts(list: Prompt[], sort: SortKey): Prompt[] {
   const now = Date.now()
   const score = SCORERS[sort]
-  return [...list].sort((a, b) => score(b, now) - score(a, now))
+  return [...list].sort((a, b) => score(b, now) - score(a, now) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
 }
 
 const WINDOW_HOURS: Record<Exclude<TrendWindow, 'all'>, number> = { day: 24, week: 168, month: 720 }

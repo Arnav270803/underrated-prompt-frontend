@@ -67,6 +67,10 @@ const files = new Map<string, { at: number; value: Promise<unknown> }>()
 /**
  * A public file, or null if it doesn't exist (404). Repeated reads within `maxAgeMs` share one request,
  * so a page that needs the same file twice (a prompt and its related cards) fetches it once.
+ *
+ * Each read asks the CDN for its current version (`no-cache`: a tiny 304 when nothing changed), never a copy the
+ * browser kept from earlier. Otherwise a busy list like All could look older than a category opened for the
+ * first time, and miss a prompt that the category already shows.
  */
 export function readFile<T>(path: string, maxAgeMs = 10_000): Promise<T | null> {
   const cached = files.get(path)
@@ -74,7 +78,7 @@ export function readFile<T>(path: string, maxAgeMs = 10_000): Promise<T | null> 
   const value = (async () => {
     let response: Response
     try {
-      response = await fetch(`/${path}`)
+      response = await fetch(`/${path}`, { cache: 'no-cache' })
     } catch {
       throw new ApiError("Can't reach the server. Check your connection and try again.", 0, 'network')
     }

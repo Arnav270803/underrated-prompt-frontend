@@ -16,7 +16,8 @@ export type PromptType =
   | 'other'
 
 export type TypeFilter = PromptType | 'all'
-export type SortKey = 'trending' | 'underrated' | 'copied' | 'top' | 'new'
+/** Every sort lists every published prompt in its scope; only the order differs. `popular` is the default. */
+export type SortKey = 'popular' | 'trending' | 'underrated' | 'copied' | 'top' | 'new'
 export type TrendWindow = 'day' | 'week' | 'month' | 'all'
 export type PromptStatus = 'pending' | 'published' | 'rejected' | 'removed'
 export type ImageRole = 'result' | 'input'

@@ -13,6 +13,7 @@ import {
   ListChecks,
   PenLine,
   Sparkles,
+  Star,
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
@@ -53,7 +54,9 @@ export interface SortInfo {
   icon: LucideIcon
 }
 
+/** The first one is the default. */
 export const SORTS: SortInfo[] = [
+  { id: 'popular', label: 'Popular', hint: 'Most viewed, liked and copied', icon: Star },
   { id: 'trending', label: 'Trending', hint: 'Liked and copied the most lately', icon: Flame },
   { id: 'underrated', label: 'Underrated', hint: 'Loved by the few who found them', icon: Gem },
   { id: 'copied', label: 'Most copied', hint: 'Copied the most, all time', icon: Copy },
@@ -62,6 +65,9 @@ export const SORTS: SortInfo[] = [
 ]
 
 export const SORT_BY_ID = Object.fromEntries(SORTS.map((s) => [s.id, s])) as Record<SortKey, SortInfo>
+
+/** What the Prompts page shows when the URL names no sort: All (or the chosen type), most popular first. */
+export const DEFAULT_SORT: SortKey = 'popular'
 
 export const TREND_WINDOWS: Array<{ id: TrendWindow; label: string }> = [
   { id: 'day', label: 'Today' },
