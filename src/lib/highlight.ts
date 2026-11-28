@@ -85,7 +85,7 @@ export const LANG_BADGE: Record<string, { label: string; className: string }> = 
   tsx: { label: 'TS', className: 'bg-[#3178c6] text-white' },
   js: { label: 'JS', className: 'bg-[#f7df1e] text-black' },
   jsx: { label: 'JS', className: 'bg-[#f7df1e] text-black' },
-  py: { label: 'PY', className: 'bg-[#3572a5] text-[#ffd54a]' },
-  python: { label: 'PY', className: 'bg-[#3572a5] text-[#ffd54a]' },
+  py: { label: 'PY', className: 'bg-[#3572a5] text-white' },
+  python: { label: 'PY', className: 'bg-[#3572a5] text-white' },
   sql: { label: 'SQL', className: 'bg-[#e38c00] text-black' },
 }

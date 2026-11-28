@@ -3,13 +3,19 @@ import { useEffect, useState } from 'react'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Skeleton } from '@/components/ui/misc'
-import { useToast } from '@/components/ui/Toast'
+import { cn } from '@/lib/cn'
 import { type Taste, tasteTitle } from '@/lib/taste'
 import { CARD, renderTasteCard } from '@/lib/taste-card'
 
 interface Image {
   file: File
   url: string
+}
+
+/** Said in the dialog itself: a toast would be behind it. */
+interface Note {
+  text: string
+  problem?: boolean
 }
 
 /** The phone's own share sheet, where there is one that takes images. On a desktop, download and copy come first. */
@@ -21,13 +27,14 @@ const canCopy = () => typeof ClipboardItem === 'function' && typeof navigator.cl
 export function ShareTasteDialog({ taste, open, onClose }: { taste: Taste; open: boolean; onClose: () => void }) {
   const [image, setImage] = useState<Image | null>(null)
   const [failed, setFailed] = useState(false)
-  const toast = useToast()
+  const [note, setNote] = useState<Note | null>(null)
 
   useEffect(() => {
     if (!open) return
     let stale = false
     let url: string | undefined
     setFailed(false)
+    setNote(null)
     renderTasteCard(taste)
       .then((file) => {
         if (stale) return
@@ -47,16 +54,16 @@ export function ShareTasteDialog({ taste, open, onClose }: { taste: Taste; open:
       await navigator.share({ files: [file], title: tasteTitle(taste) })
     } catch (error) {
       // Closing the share sheet isn't a failure.
-      if ((error as DOMException).name !== 'AbortError') toast({ title: "Couldn't share it", description: 'Download the image instead.', tone: 'error' })
+      if ((error as DOMException).name !== 'AbortError') setNote({ text: "Couldn't share it. Download the image instead.", problem: true })
     }
   }
 
   const copy = async (file: File) => {
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })])
-      toast({ title: 'Image copied', description: 'Paste it anywhere.' })
+      setNote({ text: 'Image copied. Paste it anywhere.' })
     } catch {
-      toast({ title: "Couldn't copy it", description: 'Your browser blocked it. Download the image instead.', tone: 'error' })
+      setNote({ text: "Your browser didn't allow copying it. Download the image instead.", problem: true })
     }
   }
 
@@ -95,6 +102,9 @@ export function ShareTasteDialog({ taste, open, onClose }: { taste: Taste; open:
               </Button>
             )}
           </div>
+          <p role="status" className={cn('mt-3 min-h-5 text-center text-[13px]', note?.problem ? 'text-danger-2' : 'text-success')}>
+            {note?.text}
+          </p>
         </>
       )}
     </Dialog>

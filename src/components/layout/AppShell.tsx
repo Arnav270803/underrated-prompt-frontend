@@ -1,9 +1,15 @@
-import { Outlet, ScrollRestoration } from 'react-router'
+import { type Location, Outlet, ScrollRestoration } from 'react-router'
 import { FinderHost } from '@/components/finder/Finder'
 import { usePresence } from '@/lib/presence'
 import { MobileTabBar } from './MobileTabBar'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
+
+/**
+ * A page opened afresh has no history key of its own ("default"): its place is remembered by its address, or it
+ * would open where another page was left.
+ */
+const scrollKey = ({ key, pathname, search }: Location) => (key === 'default' ? pathname + search : key)
 
 export function AppShell() {
   usePresence()
@@ -25,9 +31,7 @@ export function AppShell() {
       </div>
       <MobileTabBar />
       <FinderHost />
-      {/* A page opened afresh has no key of its own ("default"): it goes by its address, or it would open at the
-          place another page was left at. */}
-      <ScrollRestoration getKey={({ key, pathname, search }) => (key === 'default' ? pathname + search : key)} />
+      <ScrollRestoration getKey={scrollKey} />
     </div>
   )
 }

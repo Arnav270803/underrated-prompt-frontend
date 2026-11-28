@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { useToast } from '@/components/ui/Toast'
 import { api } from '../api'
 import type { Prompt, TypeFilter } from '../api/types'
 import { type FinderAnswers, MAKE_BY_ID, type MakeId, pickSurprise } from '../finder'
@@ -48,25 +47,27 @@ const surprised = new Set<string>()
 
 /**
  * "Surprise me": opens one of the most underrated prompts this browser hasn't saved, liked or copied. Reads the
- * first page of the Underrated list (of that kind, if the first question was answered).
+ * first page of the Underrated list (of that kind, if the first question was answered). `problem` says what went
+ * wrong, for showing next to the button (a toast would be behind the finder).
  */
 export function useSurprise() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const toast = useToast()
   const [pending, setPending] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
 
   const surprise = useCallback(
     async (make?: MakeId, options: { replace?: boolean } = {}) => {
       const underrated = async (types: readonly TypeFilter[]) =>
         interleave(await Promise.all(types.map(async (type) => (await api.getFeed({ sort: 'underrated', type, page: 1 })).items)))
       setPending(true)
+      setProblem(null)
       try {
         let candidates = make ? await underrated(MAKE_BY_ID[make].types) : []
         if (!candidates.length) candidates = await underrated(['all'])
         const prompt = pickSurprise(candidates, new Set([...knownIds(), ...surprised]))
         if (!prompt) {
-          toast({ title: 'No prompts yet', description: 'Be the first to share one.', tone: 'info' })
+          setProblem('There are no prompts yet. Be the first to share one.')
           return
         }
         surprised.add(prompt.id)
@@ -74,13 +75,13 @@ export function useSurprise() {
         queryClient.setQueryData(qk.prompt(prompt.id), (prev: Prompt | undefined) => prev ?? prompt)
         void navigate(promptPath(prompt), { replace: options.replace })
       } catch {
-        toast({ title: "Couldn't pick one", description: 'Check your connection and try again.', tone: 'error' })
+        setProblem("Couldn't pick one. Check your connection and try again.")
       } finally {
         setPending(false)
       }
     },
-    [queryClient, navigate, toast],
+    [queryClient, navigate],
   )
 
-  return { surprise, pending }
+  return { surprise, pending, problem }
 }

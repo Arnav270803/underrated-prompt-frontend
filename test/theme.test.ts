@@ -109,6 +109,12 @@ describe('the ramp', () => {
     assert.equal(tokens['accent-ink'], '#1c0e04')
   })
 
+  it('the image people share uses the theme', () => {
+    const card = read('src/lib/taste-card.ts')
+    for (const name of ['card', 'fg']) assert.ok(card.includes(`${name}: '${tokens[name]}'`), name)
+    assert.ok(card.includes('accent: MARK.tile'))
+  })
+
   it('the browser chrome matches the page', () => {
     const page = tokens.ink!
     assert.match(read('index.html'), new RegExp(`name="theme-color" content="${page}"`, 'i'))

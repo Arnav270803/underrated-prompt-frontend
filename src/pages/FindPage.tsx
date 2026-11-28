@@ -17,7 +17,7 @@ export default function FindPage() {
   const [params, setParams] = useSearchParams()
   const { data, isPending, isError, refetch } = useSearchIndex()
   const { open } = useFinder()
-  const { surprise, pending } = useSurprise()
+  const { surprise, pending, problem } = useSurprise()
   const search = answersSearch(parseAnswers(params))
   // The answers as one stable value: they only change when the address does.
   const answers = useMemo(() => parseAnswers(new URLSearchParams(search)), [search])
@@ -34,7 +34,11 @@ export default function FindPage() {
         icon={Compass}
         title={answered ? 'Picked for you' : 'Find a prompt'}
         // Always a line here, so nothing moves down when the results arrive.
-        description={results ? describe(results, answers) : isError ? 'Something went wrong.' : 'Looking through the prompts…'}
+        description={
+          <span role="status">
+            {problem ?? (results ? describe(results, answers) : isError ? 'Something went wrong.' : 'Looking through the prompts…')}
+          </span>
+        }
         actions={
           <>
             <Button variant="ghost" onClick={() => void surprise(answers.make)} disabled={pending}>

@@ -21,6 +21,7 @@ import { m } from 'motion/react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { CloseButton, Modal } from '@/components/ui/Dialog'
+import type { Prompt } from '@/lib/api/types'
 import { TOOL_GROUPS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { answersSearch, type FinderAnswers, MAKE_OPTIONS, type MakeId, toolOptions, WANT_OPTIONS, type WantId } from '@/lib/finder'
@@ -55,7 +56,9 @@ const toolIcon = (tool: string) => GROUP_ICON[TOOL_GROUPS.find((group) => group.
 export default function FinderDialog({ opening, onClose }: { opening: FinderOpening; onClose: () => void }) {
   const [answers, setAnswers] = useState<FinderAnswers>(opening.answers)
   const [step, setStep] = useState(() => Math.min(LAST_STEP, Math.max(0, opening.step)))
-  const { surprise, pending } = useSurprise()
+  const { surprise, pending, problem } = useSurprise()
+  // Loads while the first question is read, so the second one can offer the AIs people here really use.
+  const { data: index } = useSearchIndex()
   const navigate = useNavigate()
   const heading = useRef<HTMLHeadingElement>(null)
   // Closing goes back one history entry, so it must happen once, however many ways it's asked for.
@@ -125,7 +128,7 @@ export default function FinderDialog({ opening, onClose }: { opening: FinderOpen
               ))}
             </Tiles>
           )}
-          {step === 1 && <AiTiles make={answers.make} selected={answers.ai} onPick={(ai) => answer({ ai })} />}
+          {step === 1 && <AiTiles prompts={index?.items ?? []} make={answers.make} selected={answers.ai} onPick={(ai) => answer({ ai })} />}
           {step === 2 && (
             <Tiles>
               {WANT_OPTIONS.map(({ id, label }) => (
@@ -148,15 +151,29 @@ export default function FinderDialog({ opening, onClose }: { opening: FinderOpen
             Surprise me with something underrated
           </button>
         </div>
+        {problem && (
+          <p role="alert" className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-[13.5px] text-danger-2">
+            {problem}
+          </p>
+        )}
       </div>
     </Modal>
   )
 }
 
 /** The AIs to pick from. Chosen once per visit to the question, so tiles never move under the pointer. */
-function AiTiles({ make, selected, onPick }: { make: MakeId | undefined; selected: string | undefined; onPick: (ai: string | undefined) => void }) {
-  const { data: index } = useSearchIndex()
-  const [tools] = useState(() => toolOptions(index?.items ?? [], make))
+function AiTiles({
+  prompts,
+  make,
+  selected,
+  onPick,
+}: {
+  prompts: Prompt[]
+  make: MakeId | undefined
+  selected: string | undefined
+  onPick: (ai: string | undefined) => void
+}) {
+  const [tools] = useState(() => toolOptions(prompts, make))
   return (
     <Tiles>
       {tools.map((tool) => (
