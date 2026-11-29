@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
 import { AvatarsPanel } from '@/components/admin/AvatarsPanel'
+import { ChoicePanel } from '@/components/admin/ChoicePanel'
 import { BanButton } from '@/components/admin/moderation'
 import { ReportsPanel } from '@/components/admin/ReportsPanel'
 import { SignInPanel } from '@/components/auth/SignInPanel'
@@ -26,7 +27,7 @@ export default function AdminPage() {
   const { isAdmin, checking } = useIsAdmin()
   const queue = useAdminQueue(isAdmin)
   const reports = useAdminReports(isAdmin)
-  const [tab, setTab] = useState<'queue' | 'reports' | 'photos'>('queue')
+  const [tab, setTab] = useState<'queue' | 'reports' | 'choice' | 'photos'>('queue')
   const [selected, setSelected] = useState(0)
   const [rejecting, setRejecting] = useState<string | null>(null)
   const moderate = useModerate()
@@ -92,12 +93,13 @@ export default function AdminPage() {
         }
       />
 
-      <div role="tablist" aria-label="Moderation" className="mb-5 inline-flex rounded-full border border-line-2 p-1">
+      <div role="tablist" aria-label="Moderation" className="no-scrollbar mb-5 inline-flex max-w-full overflow-x-auto rounded-full border border-line-2 p-1">
         {(
           [
             ['queue', 'Waiting for review', items.length],
             ['reports', 'Reports', reports.data?.length ?? 0],
             // (No count: they don't wait for anything.)
+            ['choice', 'Admin choice', 0],
             ['photos', 'Photos', 0],
           ] as const
         ).map(([id, label, count]) => (
@@ -108,7 +110,7 @@ export default function AdminPage() {
             aria-selected={tab === id}
             onClick={() => setTab(id)}
             className={cn(
-              'h-9 rounded-full px-4 text-[14px] font-semibold transition-colors',
+              'h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-[14px] font-semibold transition-colors',
               tab === id ? 'bg-pill text-fg' : 'text-muted hover:text-fg',
             )}
           >
@@ -120,6 +122,8 @@ export default function AdminPage() {
 
       {tab === 'photos' ? (
         <AvatarsPanel />
+      ) : tab === 'choice' ? (
+        <ChoicePanel />
       ) : tab === 'reports' ? (
         <ReportsPanel />
       ) : queue.isPending ? (

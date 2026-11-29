@@ -1,40 +1,87 @@
-import { Bot, FileText, Layers, Wrench } from 'lucide-react'
-import { Link } from 'react-router'
-import { buttonClass } from '@/components/ui/Button'
-import { Page } from '@/components/ui/misc'
-
-const IDEAS = [
-  { icon: FileText, title: 'Reusable instructions', body: 'A skill teaches an AI agent how to do a whole job, not just answer one prompt.' },
-  { icon: Wrench, title: 'Files and scripts included', body: 'Templates, examples and helper scripts travel with the skill.' },
-  { icon: Bot, title: 'Works with agents', body: 'Drop it into your agent and it knows when to use it.' },
-]
+import { Award, CloudOff, Layers } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
+import { AdminChoiceChip } from '@/components/choice/AdminChoice'
+import { ChipRow, TypeChips } from '@/components/feed/FilterBar'
+import { StatsToggle } from '@/components/prompt/stats'
+import { SkillGrid, SkillGridSkeleton } from '@/components/skill/SkillCard'
+import { Button, buttonClass } from '@/components/ui/Button'
+import { EmptyState, Page, PageHeader } from '@/components/ui/misc'
+import { TYPE_BY_ID } from '@/lib/catalog'
+import { useSkills } from '@/lib/hooks/queries'
+import { countByType, parseSkillFilter, type SkillFilter, skillsIn, withSkillFilter } from '@/lib/skills'
 
 export default function SkillsPage() {
+  const [params, setParams] = useSearchParams()
+  const filter = parseSkillFilter(params)
+  const { data, isPending, isError, refetch } = useSkills()
+  const shown = skillsIn(data ?? [], filter)
+  const change = (next: Partial<SkillFilter>) => setParams(withSkillFilter(params, { ...filter, ...next }), { replace: true })
+  const kind = filter.type === 'all' ? '' : TYPE_BY_ID[filter.type].label
+
   return (
-    <Page className="mx-auto max-w-3xl px-1 py-10 text-center">
-      <title>Skills · Underrated Prompts</title>
-      <span className="mx-auto grid size-14 place-items-center rounded-2xl border border-line-2 bg-card text-accent">
-        <Layers className="size-6" aria-hidden />
-      </span>
-      <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1 text-[12.5px] font-semibold text-accent">
-        Coming next
-      </p>
-      <h1 className="mt-4 text-[32px] font-semibold tracking-[-0.02em]">Skills</h1>
-      <p className="mx-auto mt-3 max-w-xl text-[15.5px] leading-relaxed text-muted">
-        We&apos;re launching with prompts. Skills, reusable instruction packs for AI agents, come right after.
-      </p>
-      <div className="mt-10 grid gap-3 text-left sm:grid-cols-3">
-        {IDEAS.map(({ icon: Icon, title, body }) => (
-          <div key={title} className="rounded-2xl border border-line bg-card p-5">
-            <Icon className="size-5 text-accent" aria-hidden />
-            <p className="mt-3 text-[14.5px] font-semibold">{title}</p>
-            <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">{body}</p>
-          </div>
-        ))}
+    <Page>
+      <title>{`${kind ? `${kind} skills` : filter.choice ? 'Admin choice skills' : 'Skills'} · Underrated Prompts`}</title>
+      <meta name="description" content="Skills for AI agents: what each one does, how to install it, and who made it." />
+      <PageHeader
+        icon={Layers}
+        title="Skills"
+        description="Instructions that teach an AI agent a whole job. Read one, copy its install command, and your agent knows when to use it."
+      />
+      <div className="flex items-center gap-2 pb-[13px] sm:gap-3">
+        <ChipRow>
+          <AdminChoiceChip pressed={filter.choice} onToggle={() => change({ choice: !filter.choice })} />
+          <StatsToggle className="sm:hidden" />
+          <TypeChips
+            label="Kind of skill"
+            type={filter.type}
+            onType={(type) => change({ type })}
+            counts={data && countByType(data, filter.choice)}
+          />
+        </ChipRow>
+        <StatsToggle className="max-sm:hidden" />
       </div>
-      <Link to="/" className={buttonClass('secondary', 'md', 'mt-10')}>
-        Browse prompts
-      </Link>
+
+      {isPending ? (
+        <SkillGridSkeleton />
+      ) : isError ? (
+        <EmptyState
+          icon={CloudOff}
+          title="Couldn't load the skills"
+          action={
+            <Button variant="secondary" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          }
+        >
+          Check your connection and try again.
+        </EmptyState>
+      ) : shown.length > 0 ? (
+        <SkillGrid key={`${filter.type}-${filter.choice}`} skills={shown} />
+      ) : data.length === 0 ? (
+        <EmptyState
+          icon={Layers}
+          title="No skills yet"
+          action={
+            <Link to="/" className={buttonClass('secondary')}>
+              Browse prompts
+            </Link>
+          }
+        >
+          The first ones will show up here.
+        </EmptyState>
+      ) : (
+        <EmptyState
+          icon={filter.choice ? Award : Layers}
+          title={filter.choice ? `No ${kind.toLowerCase()} skills among the admin's picks`.replace('  ', ' ') : `No ${kind.toLowerCase()} skills yet`}
+          action={
+            <Button variant="secondary" onClick={() => change({ type: 'all', choice: false })}>
+              Show all skills
+            </Button>
+          }
+        >
+          Try another kind.
+        </EmptyState>
+      )}
     </Page>
   )
 }

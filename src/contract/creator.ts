@@ -16,6 +16,8 @@ export interface CreatorItem {
   variables: readonly string[]
   /** It shows what it makes: a result image, or a sample output. */
   showsResult: boolean
+  /** Somebody else made it, and is credited: they only posted it. It adds to the totals, and to nothing else. */
+  credited?: boolean
   stats: Stats
 }
 
@@ -142,10 +144,12 @@ export interface CreatorSummary {
   badges: BadgeId[]
 }
 
+/** The totals are of everything they posted. What they make, and their badges, are of what they made themselves. */
 export function summarizeCreator(items: readonly CreatorItem[]): CreatorSummary {
+  const own = items.filter((item) => !item.credited)
   return {
     totals: creatorTotals(items),
-    makes: creatorMakes(items),
-    badges: earnedBadges(items).slice(0, MAX_BADGES),
+    makes: creatorMakes(own),
+    badges: earnedBadges(own).slice(0, MAX_BADGES),
   }
 }

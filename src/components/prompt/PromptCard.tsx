@@ -1,13 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { m } from 'motion/react'
+import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
+import { CardAuthor } from '@/components/credit/CardAuthor'
 import type { Prompt } from '@/lib/api/types'
 import { TYPE_BY_ID } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { qk } from '@/lib/hooks/keys'
 import { useShowStats } from '@/lib/hooks/local'
 import { useImpression } from '@/lib/impressions'
-import { getPreview, promptPath } from '@/lib/prompt-utils'
+import { type CardPreview, getPreview, promptPath } from '@/lib/prompt-utils'
 import { BookmarkButton, CopyPromptButton } from './actions'
 import { BeforeAfter, ChecklistView, CodeView, TextView } from './previews'
 import { CardStats } from './stats'
@@ -37,6 +40,54 @@ export function CardMedia({ prompt, onActivate }: { prompt: Prompt; onActivate?:
     case 'text':
       return <TextView heading={preview.heading} text={preview.text} />
   }
+}
+
+/** The row above a text panel starts where the panel does, and takes up some of its margin, so they sit close together. */
+const ROW_ABOVE: Partial<Record<CardPreview['kind'], { row: string; panel: string }>> = {
+  text: { row: 'px-[21px]', panel: '-mt-[12px]' },
+  checklist: { row: 'px-[27px]', panel: '-mt-[11px]' },
+  code: { row: 'px-[13px]', panel: '-mt-px' },
+}
+
+/**
+ * The picture or text panel, with the rank and the badge. Both lie on a picture. A text panel has no room for a badge:
+ * there they get a row of their own above it.
+ */
+function Media({ prompt, rank, onActivate }: { prompt: Prompt; rank?: number; onActivate?: () => void }) {
+  const { kind } = getPreview(prompt)
+  const media = <CardMedia prompt={prompt} onActivate={onActivate} />
+  const ranked = rank !== undefined && (
+    <span
+      className={cn(
+        'rounded-md bg-black/65 px-2 py-0.5 text-[12.5px] font-bold tabular-nums backdrop-blur-sm',
+        rank <= 3 ? 'text-accent' : 'text-white',
+      )}
+    >
+      #{rank}
+    </span>
+  )
+  const row = (className: string, badge: ReactNode) =>
+    (ranked || badge) && (
+      <span className={cn('pointer-events-none flex items-center gap-1.5', className)}>
+        {ranked}
+        {badge}
+      </span>
+    )
+
+  const above = prompt.adminChoice ? ROW_ABOVE[kind] : undefined
+  if (above)
+    return (
+      <div className="flex h-full flex-col">
+        {row(cn('relative z-[1] pt-[12px]', above.row), <AdminChoiceBadge />)}
+        <div className={cn('min-h-0 flex-1', above.panel)}>{media}</div>
+      </div>
+    )
+  return (
+    <>
+      {media}
+      {row('absolute left-2.5 top-2.5', prompt.adminChoice && <AdminChoiceBadge variant="overlay" />)}
+    </>
+  )
 }
 
 interface PromptCardProps {
@@ -75,17 +126,7 @@ export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCar
       className="group relative flex flex-col overflow-hidden rounded-[10px] border border-line bg-card transition-colors duration-200 hover:border-line-3 has-[a.card-link:focus-visible]:ring-2 has-[a.card-link:focus-visible]:ring-accent"
     >
       <div className={cn('relative aspect-[11/8] overflow-hidden bg-card-2', interactiveMedia && !inert && 'z-10')}>
-        <CardMedia prompt={prompt} onActivate={inert ? undefined : () => navigate(path)} />
-        {rank !== undefined && (
-          <span
-            className={cn(
-              'pointer-events-none absolute left-2.5 top-2.5 rounded-md bg-black/65 px-2 py-0.5 text-[12.5px] font-bold tabular-nums backdrop-blur-sm',
-              rank <= 3 ? 'text-accent' : 'text-white',
-            )}
-          >
-            #{rank}
-          </span>
-        )}
+        <Media prompt={prompt} rank={rank} onActivate={inert ? undefined : () => navigate(path)} />
       </div>
 
       <div className="flex flex-col gap-[9px] px-[14px] pb-[9px] pt-[11px]">
@@ -99,13 +140,7 @@ export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCar
           )}
         </h3>
         <div className="flex items-center justify-between gap-2">
-          {inert ? (
-            <span className="truncate text-[12.5px] text-muted">@{prompt.author.handle}</span>
-          ) : (
-            <Link to={`/u/${prompt.author.handle}`} className="relative z-10 truncate text-[12.5px] text-muted transition-colors hover:text-fg">
-              @{prompt.author.handle}
-            </Link>
-          )}
+          <CardAuthor item={prompt} inert={inert} />
           <div className="relative z-10 flex shrink-0 items-center gap-[10px]">
             <CopyPromptButton prompt={prompt} disabled={inert} />
             <BookmarkButton prompt={prompt} disabled={inert} />

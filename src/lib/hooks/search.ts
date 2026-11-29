@@ -3,9 +3,10 @@ import { useMemo } from 'react'
 import { api } from '../api'
 import type { Prompt, TypeFilter } from '../api/types'
 import { TYPE_BY_ID } from '../catalog'
+import { creditText } from '../credit'
 import { qk } from './keys'
 
-const FIELDS = ['title', 'whatItDoes', 'tags', 'tools', 'handle', 'displayName', 'typeLabel', 'body', 'sampleOutput']
+const FIELDS = ['title', 'whatItDoes', 'tags', 'tools', 'handle', 'displayName', 'credit', 'typeLabel', 'body', 'sampleOutput']
 
 function fieldValue(prompt: Prompt, field: string): string {
   switch (field) {
@@ -17,6 +18,8 @@ function fieldValue(prompt: Prompt, field: string): string {
       return prompt.author.handle
     case 'displayName':
       return prompt.author.displayName
+    case 'credit':
+      return creditText(prompt.credit)
     case 'typeLabel':
       return `${TYPE_BY_ID[prompt.type].label} ${TYPE_BY_ID[prompt.type].long}`
     case 'title':
@@ -45,7 +48,7 @@ function useSearchEngine(enabled: boolean) {
         storeFields: ['id'],
         extractField: (doc, field) => (field === 'id' ? doc.id : fieldValue(doc, field)),
         searchOptions: {
-          boost: { title: 3, tags: 2, handle: 2, whatItDoes: 1.5, typeLabel: 1.5 },
+          boost: { title: 3, tags: 2, handle: 2, credit: 2, whatItDoes: 1.5, typeLabel: 1.5 },
           prefix: true,
           fuzzy: 0.2,
           combineWith: 'AND',

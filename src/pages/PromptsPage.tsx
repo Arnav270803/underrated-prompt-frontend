@@ -1,17 +1,34 @@
 import { useInView } from 'motion/react'
-import { CloudOff, Compass, LoaderCircle, SearchX, Sparkles } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Award, CloudOff, Compass, LoaderCircle, SearchX, Sparkles } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FilterBar } from '@/components/feed/FilterBar'
 import { PromptCard, PromptGrid, PromptGridSkeleton } from '@/components/prompt/PromptCard'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/misc'
-import type { Prompt, SortKey, TypeFilter } from '@/lib/api/types'
+import type { FeedScope, Prompt, SortKey, TypeFilter } from '@/lib/api/types'
 import { DEFAULT_SORT, PROMPT_TYPES, SORTS, TYPE_BY_ID } from '@/lib/catalog'
-import { describeAnswers, differences, feedOf, type FinderAnswers, fits, hasAnswers, MAKE_BY_ID, makeOfType, parseAnswers, sift, withAnswers } from '@/lib/finder'
+import {
+  describeAnswers,
+  differences,
+  feedOf,
+  FINDER_PARAMS,
+  type FinderAnswers,
+  fits,
+  hasAnswers,
+  MAKE_BY_ID,
+  makeOfType,
+  parseAnswers,
+  sift,
+  withAnswers,
+} from '@/lib/finder'
 import { useFinder } from '@/lib/hooks/finder'
-import { useFeed } from '@/lib/hooks/queries'
+import { useFeed, useSkills } from '@/lib/hooks/queries'
 import { useSearch } from '@/lib/hooks/search'
+import { searchSkills } from '@/lib/skills'
+
+/** Only a search shows any: not part of the first page's code. */
+const FoundSkills = lazy(() => import('@/components/skill/FoundSkills'))
 
 const parseType = (value: string | null): TypeFilter =>
   PROMPT_TYPES.some((t) => t.id === value) ? (value as TypeFilter) : 'all'
@@ -23,6 +40,8 @@ export default function PromptsPage() {
   const { open } = useFinder()
   const type = parseType(params.get('type'))
   const sort = parseSort(params.get('sort'))
+  // Only what the admin picked. Goes together with everything else: a type, a sort, the finder, a search.
+  const choice = params.get('choice') === '1'
   const query = (params.get('q') ?? '').trim()
   // `params` only changes when the address does, so neither do the answers.
   const answers = useMemo(() => parseAnswers(params), [params])
@@ -36,6 +55,11 @@ export default function PromptsPage() {
   const set = (next: URLSearchParams, key: string, value: string | null) => (value ? next.set(key, value) : next.delete(key))
   const openFinder = () => open(finding ? answers : { make: makeOfType(type) })
   const clearFinder = () => setParams(withAnswers(params, {}), { replace: true })
+  /** From "nothing like that among the admin's picks" to everything. */
+  const clearChoice = () =>
+    update((next) => {
+      for (const name of [...FINDER_PARAMS, 'type', 'choice']) next.delete(name)
+    })
 
   const found = describeAnswers(answers)
   const title = query
@@ -44,14 +68,19 @@ export default function PromptsPage() {
       ? `Finder: ${found} · Underrated Prompts`
       : type !== 'all'
         ? `${TYPE_BY_ID[type].long} prompts · Underrated Prompts`
-        : 'Underrated Prompts'
+        : choice
+          ? 'Admin choice · Underrated Prompts'
+          : 'Underrated Prompts'
 
   return (
     <>
       <title>{title}</title>
-      <h1 className="sr-only">{query ? `Search results for ${query}` : finding ? `Prompts the finder picked: ${found}` : 'Prompts'}</h1>
+      <h1 className="sr-only">
+        {query ? `Search results for ${query}` : finding ? `Prompts the finder picked: ${found}` : choice ? 'Prompts the admin picked' : 'Prompts'}
+      </h1>
       <FilterBar
         type={answers.make ? null : type}
+        choice={choice}
         sort={sort}
         searching={Boolean(query)}
         answers={answers}
@@ -62,16 +91,25 @@ export default function PromptsPage() {
             set(next, 'type', t === 'all' ? null : t)
           })
         }
+        onChoice={() => update((next) => set(next, 'choice', choice ? null : '1'))}
         onSort={(s) => update((next) => set(next, 'sort', s === DEFAULT_SORT ? null : s))}
         onFinder={openFinder}
         onClearFinder={clearFinder}
       />
       {query ? (
-        <SearchResults query={query} type={type} answers={answers} onFinder={openFinder} onClearFinder={clearFinder} />
-      ) : finding ? (
-        <FoundFeed key={`${sort}-${type}-${found}`} sort={sort} type={type} answers={answers} onFinder={openFinder} onClear={clearFinder} />
+        <SearchResults query={query} type={type} choice={choice} answers={answers} onFinder={openFinder} onClearFinder={clearFinder} />
+      ) : finding || (choice && type !== 'all') ? (
+        <FoundFeed
+          key={`${sort}-${type}-${choice}-${found}`}
+          sort={sort}
+          type={type}
+          choice={choice}
+          answers={answers}
+          onFinder={openFinder}
+          onClear={choice ? clearChoice : clearFinder}
+        />
       ) : (
-        <Feed sort={sort} type={type} />
+        <Feed sort={sort} type={choice ? 'choice' : type} />
       )}
     </>
   )
@@ -95,7 +133,8 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
   )
 }
 
-function NoPrompts({ type }: { type: TypeFilter }) {
+function NoPrompts({ type }: { type: FeedScope }) {
+  if (type === 'choice') return <NoChoice />
   return (
     <EmptyState
       icon={Sparkles}
@@ -111,7 +150,23 @@ function NoPrompts({ type }: { type: TypeFilter }) {
   )
 }
 
-function Feed({ sort, type }: { sort: SortKey; type: TypeFilter }) {
+function NoChoice() {
+  return (
+    <EmptyState
+      icon={Award}
+      title="No Admin choice yet"
+      action={
+        <Link to="/" className={buttonClass('secondary')}>
+          Browse all prompts
+        </Link>
+      }
+    >
+      The prompts the admin picks will show up here.
+    </EmptyState>
+  )
+}
+
+function Feed({ sort, type }: { sort: SortKey; type: FeedScope }) {
   const { data, isPending, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useFeed(sort, type)
   const sentinel = useRef<HTMLDivElement>(null)
   const nearEnd = useInView(sentinel, { margin: '0px 0px 600px 0px' })
@@ -128,6 +183,11 @@ function Feed({ sort, type }: { sort: SortKey; type: TypeFilter }) {
 
   return (
     <>
+      {type === 'choice' && (
+        <p role="status" className="px-1 pb-3 text-[13px] text-muted">
+          <Count n={data.pages[0]?.total ?? prompts.length} /> picked by the admin, with credit to whoever made them
+        </p>
+      )}
       <PromptGrid key={`${sort}-${type}`} prompts={prompts} />
       <div ref={sentinel} className="flex h-16 items-center justify-center text-[13px] text-muted">
         {isFetchingNextPage && <LoaderCircle className="size-5 animate-spin" aria-label="Loading more" />}
@@ -137,6 +197,12 @@ function Feed({ sort, type }: { sort: SortKey; type: TypeFilter }) {
   )
 }
 
+const Count = ({ n }: { n: number }) => (
+  <span className="font-semibold text-fg">
+    {n} {n === 1 ? 'prompt' : 'prompts'}
+  </span>
+)
+
 /* ---------------------------------------------------------------- the feed, through the finder */
 
 /** Feed pages looked through before asking: a rare combination shouldn't read a whole big feed by itself. */
@@ -145,21 +211,26 @@ const SCAN_PAGES = 10
 const FEW = 4
 const CLOSE = 8
 
-/** The same feed, in the same order, with only what fits the answers. Reads on until the screen is full. */
+/**
+ * The same feed, in the same order, with only what fits the answers (and, of the admin's picks, the chosen type). Reads
+ * on until the screen is full.
+ */
 function FoundFeed({
   sort,
   type,
+  choice,
   answers,
   onFinder,
   onClear,
 }: {
   sort: SortKey
   type: TypeFilter
+  choice: boolean
   answers: FinderAnswers
   onFinder: () => void
   onClear: () => void
 }) {
-  const { data, isPending, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useFeed(sort, feedOf(answers, type))
+  const { data, isPending, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useFeed(sort, feedOf(answers, type, choice))
   const [limit, setLimit] = useState(SCAN_PAGES)
   const sentinel = useRef<HTMLDivElement>(null)
   const nearEnd = useInView(sentinel, { margin: '0px 0px 600px 0px' })
@@ -170,24 +241,30 @@ function FoundFeed({
     if (nearEnd && reading && !isFetchingNextPage) void fetchNextPage()
   }, [nearEnd, reading, isFetchingNextPage, fetchNextPage])
 
-  const { fitting, close } = useMemo(() => sift(data?.pages.flatMap((page) => page.items) ?? [], answers), [data, answers])
+  const { fitting, close } = useMemo(() => sift(data?.pages.flatMap((page) => page.items) ?? [], answers, type), [data, answers, type])
+  const described = [
+    choice && 'Admin choice',
+    !answers.make && type !== 'all' && TYPE_BY_ID[type].label.toLowerCase(),
+    describeAnswers(answers),
+  ].filter(Boolean)
 
   if (isPending) return <PromptGridSkeleton count={10} />
   if (isError) return <LoadError onRetry={() => void refetch()} />
-  if (!hasNextPage && fitting.length === 0 && close.length === 0) return <NothingOfThatKind answers={answers} type={type} onClear={onClear} />
+  if (!hasNextPage && fitting.length === 0 && close.length === 0)
+    return <NothingOfThatKind answers={answers} type={type} choice={choice} onClear={onClear} />
 
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-2.5 px-1 pb-3 text-[13px] text-muted">
         <p role="status">
-          <span className="font-semibold text-fg">
-            {fitting.length} {fitting.length === 1 ? 'prompt' : 'prompts'}
-          </span>
-          {hasNextPage ? ' so far' : ''}: {describeAnswers(answers)}
+          <Count n={fitting.length} />
+          {hasNextPage ? ' so far' : ''}: {described.join(', ')}
         </p>
-        <button type="button" onClick={onFinder} className="font-semibold text-fg-2 underline-offset-2 transition-colors hover:text-fg hover:underline">
-          Change
-        </button>
+        {hasAnswers(answers) && (
+          <button type="button" onClick={onFinder} className="font-semibold text-fg-2 underline-offset-2 transition-colors hover:text-fg hover:underline">
+            Change
+          </button>
+        )}
       </div>
 
       {fitting.length > 0 ? <PromptGrid prompts={fitting} /> : reading && <PromptGridSkeleton count={5} />}
@@ -225,8 +302,22 @@ function FoundFeed({
 }
 
 /** The whole list has been read, and there's nothing of that kind in it. */
-function NothingOfThatKind({ answers, type, onClear }: { answers: FinderAnswers; type: TypeFilter; onClear: () => void }) {
+function NothingOfThatKind({ answers, type, choice, onClear }: { answers: FinderAnswers; type: TypeFilter; choice: boolean; onClear: () => void }) {
   const kind = answers.make ? `${MAKE_BY_ID[answers.make].noun} ` : type === 'all' ? '' : `${TYPE_BY_ID[type].label.toLowerCase()} `
+  if (choice)
+    return (
+      <EmptyState
+        icon={Award}
+        title={`No ${kind}prompts among the admin's picks`}
+        action={
+          <Button variant="secondary" onClick={onClear}>
+            Show everything else
+          </Button>
+        }
+      >
+        There may be some among all the prompts.
+      </EmptyState>
+    )
   return (
     <EmptyState
       icon={Compass}
@@ -252,23 +343,40 @@ function NothingOfThatKind({ answers, type, onClear }: { answers: FinderAnswers;
 function SearchResults({
   query,
   type,
+  choice,
   answers,
   onFinder,
   onClearFinder,
 }: {
   query: string
   type: TypeFilter
+  choice: boolean
   answers: FinderAnswers
   onFinder: () => void
   onClearFinder: () => void
 }) {
   const { results, isPending, isError } = useSearch(query, type)
   const finding = hasAnswers(answers)
-  // The finder filters a search the way it filters the feed.
-  const shown: Prompt[] = useMemo(() => (hasAnswers(answers) ? results.filter((prompt) => fits(prompt, answers)) : results), [results, answers])
+  // The finder and the admin's picks filter a search the way they filter the feed.
+  const shown: Prompt[] = useMemo(
+    () => results.filter((prompt) => (!choice || prompt.adminChoice) && (!hasAnswers(answers) || fits(prompt, answers))),
+    [results, choice, answers],
+  )
+  // (The finder is about prompts.)
+  const skills = useSkills(!finding)
+  const foundSkills = useMemo(() => (finding ? [] : searchSkills(skills.data ?? [], query, { type, choice })), [finding, skills.data, query, type, choice])
 
   if (isPending) return <PromptGridSkeleton count={10} />
   if (isError) return <EmptyState icon={CloudOff} title="Search isn't available right now">Please try again in a moment.</EmptyState>
+  if (shown.length === 0 && foundSkills.length > 0)
+    return (
+      <>
+        <p className="px-1 pb-5 text-[13px] text-muted">No prompts for “{query}”, but:</p>
+        <Suspense fallback={null}>
+          <FoundSkills skills={foundSkills} />
+        </Suspense>
+      </>
+    )
   if (shown.length === 0)
     return (
       <EmptyState
@@ -292,6 +400,7 @@ function SearchResults({
           <>
             Try fewer words, a tool name like <span className="text-fg-2">Midjourney</span>, or a creator&apos;s handle.
             {type !== 'all' && ' You can also clear the type filter.'}
+            {choice && ' Only the admin’s picks were searched.'}
           </>
         )}
       </EmptyState>
@@ -303,6 +412,11 @@ function SearchResults({
         {shown.length} {shown.length === 1 ? 'prompt' : 'prompts'} for “{query}”{finding && `: ${describeAnswers(answers)}`}
       </p>
       <PromptGrid key={`search-${query}-${type}`} prompts={shown} />
+      {foundSkills.length > 0 && (
+        <Suspense fallback={null}>
+          <FoundSkills skills={foundSkills} className="mt-10" />
+        </Suspense>
+      )}
     </>
   )
 }

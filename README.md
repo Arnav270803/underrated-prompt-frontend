@@ -16,7 +16,7 @@ npm run dev:live   # against the local backend (run `npm run dev` in the backend
 ```bash
 npm run check      # TypeScript, then the tests
 npm run typecheck  # TypeScript
-npm test           # the theme's contrast, the finder, the taste, the visitor ID, what counts as seen and used, creators' passes, marks and photos, the prompt page (Node's own test runner, test/)
+npm test           # the theme's contrast, the finder, the taste, the visitor ID, what counts as seen and used, creators' passes, marks and photos, the prompt page, credits, skills (Node's own test runner, test/). ui.test.ts renders the app's real pages (test/support/app.ts), api.test.ts calls both clients
 npm run build      # production build in dist/ (demo mode)
 npm run build:live # production build against the local backend; `npm run preview:live` serves it
 npm run brand      # redraws the icons and link-preview image in public/ from the mark (brand/README.md)
@@ -35,8 +35,9 @@ npm run brand      # redraws the icons and link-preview image in public/ from th
 
 With the live backend:
 
-- Feeds, prompt pages, creator pages and search come from the publisher's JSON files; counters come from
-  one small stats file. Your own likes and copies show at once and stay until that file catches up.
+- Feeds, prompt pages, creator pages, skills and search come from the publisher's JSON files; counters come from
+  one small stats file (skills have their own). Your own likes and copies show at once and stay until that file
+  catches up.
 - Images are made in the browser in two sizes (WebP, or JPEG on Safari) and uploaded straight to storage
   through signed forms when you submit. A creator's photo is one 256 × 256 file, made and uploaded the same way.
 - `src/contract/` is copied from the backend by its `npm run sync:contract`: the same schemas on both sides.
@@ -48,8 +49,11 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 
 | Path | What |
 |---|---|
-| `src/pages/` | One file per page (Prompts, Trending, prompt detail, Saved, Skills, Profile, Share, Admin…) |
+| `src/routes.tsx`, `src/pages/` | Which address is which page, and one file per page (Prompts, Trending, prompt detail, Saved, Skills, skill detail, Profile, Share, Admin…) |
 | `src/components/prompt/` | Prompt cards and their previews (image, before/after, code, checklist, text); `stats.tsx`: impressions and people used, and the Show stats toggle. The prompt page's parts: `PromptBox.tsx` (the prompt, with its blanks and what to do with it; the only place its text is on that page), `PagePictures.tsx`, `page-actions.tsx` (share, report) |
+| `src/components/skill/`, `src/lib/skills.ts` | Skills: their cards, the parts of their page (what to know, how to install, the SKILL.md), and the list's filter and search, which run over the one file that has them all. The filter is in the address (`?type=&choice=1`) |
+| `src/components/credit/`, `src/lib/credit.ts` | Who made a prompt or a skill, when somebody else posted it: the box on its page, the name on its card. How a credit is put into words is in `src/contract/credit.ts` |
+| `src/components/choice/`, `src/components/admin/ChoicePanel.tsx`, `curation.tsx` | Admin choice: the badge, the chip that shows only those (`?choice=1` on the home page reads the publisher's own list of them), and the admin's controls for the flag and the credits |
 | `src/components/profile/` | The creator pass (front, back, the strap), the creator's card on a prompt's page, the photo or mark, and the dialog that crops and uploads a photo |
 | `src/lib/prompt-page.ts` | What goes around the prompt on its page: its pictures, and the lists under it (more from its creator, from the creator's file; more like it, from its own) |
 | `src/lib/avatar-mark.ts`, `badges.ts` | The mark drawn for a creator without a photo, made from the handle alone, and the badges' names, signs and what they take (the rules are in `src/contract/creator.ts`) |
@@ -65,6 +69,6 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/index.css` | The Ember theme: every colour is a token here. `test/theme.test.ts` checks their contrast |
 | `src/lib/visitor.ts`, `visitor-id.ts` | The browser's anonymous ID, which the Visitors counter counts once, ever: in localStorage, with a cookie (set by the server) as the fallback. A browser that keeps neither says so, and isn't counted |
 | `src/lib/presence.ts` | The Visitors / Live heartbeat: one per browser per interval, shared by its tabs; reloads and clicks send nothing. It carries impressions and uses; a page that is hidden or closes sends the rest as a beacon |
-| `src/lib/impressions.ts`, `dwell.ts`, `event-log.ts`, `metrics.ts` | Impressions (a card half on screen for a second) and uses (opened, copied, opened in an AI tool), each once per browser per prompt per day. For any published item: `useImpression(id)` on its card, `recordUsed(id)` when it's used |
+| `src/lib/impressions.ts`, `dwell.ts`, `event-log.ts`, `metrics.ts` | Impressions (a card half on screen for a second) and uses (opened, copied, opened in an AI tool), each once per browser per prompt per day. For any published item (prompts and skills): `useImpression(id)` on its card, `recordUsed(id)` when it's used |
 | `src/components/brand/` | The logo; `mark.ts` holds the mark every icon is drawn from |
 | `brand/` | Brand notes and the script that draws the icons and link-preview image |

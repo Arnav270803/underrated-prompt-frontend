@@ -81,7 +81,7 @@ export const TOOL_GROUPS: Array<{ label: string; tools: string[] }> = [
   { label: 'Chat & text', tools: ['ChatGPT', 'Claude', 'Gemini', 'Grok', 'DeepSeek', 'Perplexity', 'Any chatbot'] },
   { label: 'Image', tools: ['Midjourney', 'GPT Image', 'Flux', 'Stable Diffusion', 'Ideogram'] },
   { label: 'Video', tools: ['Sora', 'Veo', 'Runway', 'Kling'] },
-  { label: 'Audio', tools: ['Suno', 'Udio', 'ElevenLabs'] },
+  { label: 'Audio', tools: ['Suno', 'Udio', 'ElevenLabs', 'Lyria'] },
 ]
 
 export const TOOLS = TOOL_GROUPS.flatMap((group) => group.tools)

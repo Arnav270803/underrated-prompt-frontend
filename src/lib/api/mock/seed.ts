@@ -5,6 +5,7 @@
  */
 import type { CreatorProfile, Prompt, PromptImage, PromptType } from '../types'
 import { extractVariables, slugify } from '../../prompt-utils'
+import { DEMO_CREDIT } from './seed-skills'
 
 const HOUR = 3_600_000
 const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * HOUR).toISOString()
@@ -40,6 +41,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
   { handle: 'copyhouse', displayName: 'Copy House', bio: 'Landing pages and ad copy.', links: [], joinedAt: daysAgo(30) },
   { handle: 'sqlsensei', displayName: 'Ravi Kumar', bio: 'Databases, SQL and performance.', links: [], joinedAt: daysAgo(25) },
   { handle: 'researchrae', displayName: 'Rae Thompson', bio: 'Research workflows that respect sources.', links: [], joinedAt: daysAgo(20) },
+  { handle: 'underrated', displayName: 'Underrated Prompts', bio: 'The site’s own account: good work from elsewhere, with credit.', links: [], joinedAt: daysAgo(15) },
 ]
 
 const NAMES = Object.fromEntries(SEED_CREATORS.map((c) => [c.handle, c.displayName]))
@@ -58,6 +60,8 @@ interface SeedInput {
   tips?: string
   settings?: string
   videoUrl?: string
+  credit?: Prompt['credit']
+  adminChoice?: boolean
   publishedAt: string
   stats: [likes: number, copies: number, used: number]
 }
@@ -83,6 +87,8 @@ function seed(input: SeedInput): Prompt {
     settings: input.settings,
     videoUrl: input.videoUrl,
     author: { handle: input.handle, displayName: NAMES[input.handle] ?? input.handle },
+    credit: input.credit,
+    adminChoice: input.adminChoice,
     publishedAt: input.publishedAt,
     stats: { likes, copies, impressions: used * impressionsPerUse(input.id), used },
   }
@@ -238,6 +244,7 @@ export async function
   }),
   seed({
     id: 'Fq9Ld4Mz6r',
+    adminChoice: true,
     title: 'Photo enhancement (before/after)',
     type: 'image',
     handle: 'pixelcraft',
@@ -448,6 +455,7 @@ Auth, payments and emails already wired up, so you only build the part that matt
   }),
   seed({
     id: 'Ir4Bq6Tx9l',
+    adminChoice: true,
     title: 'Speed up a slow SQL query',
     type: 'coding',
     handle: 'sqlsensei',
@@ -539,5 +547,26 @@ Keep it under 60 words, mention one specific detail about their work, make the a
 Hey Maya, your teardown of the Duolingo onboarding was the clearest thing I read this month. I'm redesigning ours and have one question about streak timing. Mind if I send it over? No call needed.`,
     publishedAt: daysAgo(20),
     stats: [420, 380, 5100],
+  }),
+  seed({
+    id: 'Kx4Tn8Bw1p',
+    adminChoice: true,
+    credit: { ...DEMO_CREDIT, sourceUrl: 'https://example.com/sam-example/prompts/rubber-duck.md', changes: 'Word for word.' },
+    title: 'Rubber duck that asks back',
+    type: 'coding',
+    handle: 'underrated',
+    whatItDoes: 'Finds the bug by asking you one question at a time, instead of guessing.',
+    body: `You are my rubber duck. I'll describe a bug in {{language}} and you help me find it myself.
+
+Rules:
+- Ask exactly one question at a time, and wait for my answer.
+- Never suggest a fix before I can say where the problem is.
+- When I contradict something I said before, point it out.
+
+Start by asking what I expected to happen.`,
+    tools: ['ChatGPT', 'Claude', 'Any chatbot'],
+    tags: ['debugging', 'thinking'],
+    publishedAt: daysAgo(3),
+    stats: [96, 74, 1300],
   }),
 ]

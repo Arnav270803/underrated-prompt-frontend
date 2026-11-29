@@ -1,4 +1,4 @@
-/** A prompt page's own actions: sharing its link and reporting it. (Like, save and copy: actions.tsx.) */
+/** A page's own actions: sharing its link and (a prompt's) reporting it. (Like, save and copy: actions.tsx.) */
 import { Flag, Link2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
@@ -10,18 +10,17 @@ import { REPORT_REASONS } from '@/lib/catalog'
 import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
 import { useReport } from '@/lib/hooks/mutations'
-import { promptPath } from '@/lib/prompt-utils'
 
-export function ShareLinkButton({ prompt }: { prompt: Prompt }) {
+export function ShareLinkButton({ path, title, text }: { path: string; title: string; text: string }) {
   const toast = useToast()
   return (
     <button
       type="button"
       onClick={async () => {
-        const url = `${window.location.origin}${promptPath(prompt)}`
+        const url = `${window.location.origin}${path}`
         if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
           try {
-            await navigator.share({ title: prompt.title, text: prompt.whatItDoes, url })
+            await navigator.share({ title, text, url })
             return
           } catch {
             /* cancelled: fall back to copying */

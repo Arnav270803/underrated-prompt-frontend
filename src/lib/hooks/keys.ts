@@ -1,12 +1,14 @@
-import type { SortKey, TrendWindow, TypeFilter } from '../api/types'
+import type { FeedScope, SortKey, TrendWindow } from '../api/types'
 
 export const qk = {
-  feed: (sort: SortKey, type: TypeFilter) => ['feed', sort, type] as const,
+  feed: (sort: SortKey, type: FeedScope) => ['feed', sort, type] as const,
   trending: (window: TrendWindow) => ['trending', window] as const,
   prompt: (id: string) => ['prompt', id] as const,
   related: (id: string) => ['related', id] as const,
   searchIndex: ['search-index'] as const,
   searchEngine: ['search-engine'] as const,
+  skills: ['skills'] as const,
+  skill: (id: string) => ['skill', id] as const,
   finderTools: (make: string) => ['finder-tools', make] as const,
   siteStats: ['site-stats'] as const,
   creator: (handle: string) => ['creator', handle] as const,
@@ -15,7 +17,8 @@ export const qk = {
   queue: ['admin-queue'] as const,
   reports: ['admin-reports'] as const,
   avatars: ['admin-avatars'] as const,
+  curation: (query: string) => ['admin-choice', query] as const,
 }
 
-/** Everything that shows published prompts; refreshed after an approval or removal. */
-export const PUBLIC_DATA_KEYS = [['feed'], ['trending'], ['related'], ['search-index'], ['search-engine'], ['creator'], ['finder-tools']]
+/** Everything that shows published prompts and skills; refreshed after an approval, a removal or the admin's pick. */
+export const PUBLIC_DATA_KEYS = [['feed'], ['trending'], ['related'], ['search-index'], ['search-engine'], ['creator'], ['finder-tools'], ['skills']]

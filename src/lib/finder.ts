@@ -6,7 +6,7 @@
  * Pure functions, no I/O: tested by test/finder.test.ts (`npm test`).
  */
 import { type Tool, TOOLS } from '../contract/catalog.ts'
-import type { Prompt, PromptType, TypeFilter } from './api/types'
+import type { FeedScope, Prompt, PromptType, TypeFilter } from './api/types'
 
 /* ---------------------------------------------------------------- the questions */
 
@@ -120,8 +120,9 @@ const hasTime = (prompt: Prompt, time: TimeId | undefined) => !time || timeOf(pr
 
 export const fits = (prompt: Prompt, { make, tool, time }: FinderAnswers) => isKind(prompt, make) && worksWith(prompt, tool) && hasTime(prompt, time)
 
-/** The list to filter: the type's own when the first answer is one type, else All. */
-export function feedOf({ make }: FinderAnswers, type: TypeFilter): TypeFilter {
+/** The list to filter: the admin's picks if only those are wanted, the type's own when the first answer is one type, else All. */
+export function feedOf({ make }: FinderAnswers, type: TypeFilter, choice = false): FeedScope {
+  if (choice) return 'choice'
   if (!make) return type
   const { types } = MAKE_BY_ID[make]
   return types.length === 1 ? types[0]! : 'all'
@@ -129,12 +130,14 @@ export function feedOf({ make }: FinderAnswers, type: TypeFilter): TypeFilter {
 
 /**
  * The prompts that fit, and those of the right kind that miss only the tool or the time (fewest misses first). Both
- * keep the order they came in: the feed's.
+ * keep the order they came in: the feed's. `type`: the chosen type chip, for a list that has other types too (the
+ * admin's picks); the finder's first answer takes its place.
  */
-export function sift(prompts: readonly Prompt[], answers: FinderAnswers): { fitting: Prompt[]; close: Prompt[] } {
+export function sift(prompts: readonly Prompt[], answers: FinderAnswers, type: TypeFilter = 'all'): { fitting: Prompt[]; close: Prompt[] } {
   const groups: [Prompt[], Prompt[], Prompt[]] = [[], [], []]
   for (const prompt of prompts) {
     if (!isKind(prompt, answers.make)) continue
+    if (!answers.make && type !== 'all' && prompt.type !== type) continue
     const misses = Number(!worksWith(prompt, answers.tool)) + Number(!hasTime(prompt, answers.time))
     groups[misses as 0 | 1 | 2].push(prompt)
   }
@@ -145,7 +148,9 @@ export function sift(prompts: readonly Prompt[], answers: FinderAnswers): { fitt
 /** What a close prompt does instead: "Made for Flux and Midjourney", "Medium". */
 export function differences(prompt: Prompt, answers: FinderAnswers): string[] {
   const found: string[] = []
-  if (!worksWith(prompt, answers.tool)) found.push(`Made for ${prompt.tools.slice(0, 2).join(' and ')}`)
+  if (!worksWith(prompt, answers.tool)) {
+    found.push(prompt.tools.length ? `Made for ${prompt.tools.slice(0, 2).join(' and ')}` : 'Names no tool')
+  }
   if (!hasTime(prompt, answers.time)) found.push(TIME_BY_ID[timeOf(prompt)].label)
   return found
 }

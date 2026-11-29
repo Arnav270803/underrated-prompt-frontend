@@ -4,6 +4,7 @@ import { RemovePhotoButton } from '@/components/admin/moderation'
 import { CreatorPass, PassLayout, PassSkeleton } from '@/components/profile/CreatorPass'
 import { PromptGrid, PromptGridSkeleton } from '@/components/prompt/PromptCard'
 import { StatsToggle } from '@/components/prompt/stats'
+import { SkillGrid } from '@/components/skill/SkillCard'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
 import { ApiError } from '@/lib/api/types'
@@ -96,6 +97,14 @@ export default function CreatorPage() {
             </EmptyState>
           )}
         </section>
+        {data.skills.length > 0 && (
+          <section aria-labelledby="creator-skills" className="mt-12">
+            <h2 id="creator-skills" className="mb-4 text-[26px] font-semibold tracking-[-0.02em]">
+              Skills
+            </h2>
+            <SkillGrid skills={data.skills} narrow />
+          </section>
+        )}
       </PassLayout>
     </Page>
   )

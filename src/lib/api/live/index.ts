@@ -7,6 +7,7 @@ import {
   type AvatarsResponse,
   type Card,
   type CreatorFile,
+  type CurationResponse,
   FILE_PATHS,
   type FeedFile,
   type PresignedPost,
@@ -16,6 +17,10 @@ import {
   type ReportsResponse,
   type SearchIndexFile,
   type SiteStatsFile,
+  type SkillCard,
+  type SkillDetail as ServerSkillDetail,
+  type SkillFile,
+  type SkillsFile,
   type Submission as ServerSubmission,
   type TrendingFile,
   type UploadSlotResponse,
@@ -27,7 +32,11 @@ import {
   type CheckIn,
   type CreatorPage,
   type CreatorProfile,
+  type CurationChange,
+  type CurationItem,
   type FeedPage,
+  type FeedScope,
+  type ItemKind,
   type MeResult,
   type ProfileInput,
   type Prompt,
@@ -38,14 +47,15 @@ import {
   type ReportItem,
   type SearchIndex,
   type SiteStats,
+  type Skill,
+  type SkillDetail,
   type SortKey,
   type Submission,
   type TrendWindow,
-  type TypeFilter,
 } from '../types'
 import { freshestTotals, summarize } from '../../creator'
 import { beacon, call, forgetFiles, readFile } from './http'
-import { addPending, loadStats, statsFor } from './stats'
+import { addPending, loadSkillStats, loadStats, skillStatsFor, statsFor } from './stats'
 
 /* ---------------------------------------------------------------- mapping */
 
@@ -75,9 +85,15 @@ function toPrompt(card: Card | PromptDetail): Prompt {
     settings: detail.settings,
     videoUrl: detail.videoUrl,
     author: card.author,
+    credit: card.credit,
+    adminChoice: card.adminChoice,
     publishedAt: card.publishedAt,
     stats: statsFor(card.id),
   }
+}
+
+function toSkill(card: SkillCard): Skill {
+  return { ...card, stats: skillStatsFor(card.id) }
 }
 
 function toSubmission(s: ServerSubmission): Submission {
@@ -105,6 +121,8 @@ function toSubmission(s: ServerSubmission): Submission {
     settings: s.settings,
     videoUrl: s.videoUrl,
     author: s.author,
+    credit: s.credit,
+    adminChoice: s.adminChoice,
     publishedAt: s.publishedAt ?? s.updatedAt,
     stats: s.stats,
     status: s.status,
@@ -164,7 +182,7 @@ async function toRequest(draft: PromptDraft) {
 
 export const liveApi = {
   /** CDN: data/feed/<sort>/<type>/<page>.json */
-  async getFeed({ sort, type, page }: { sort: SortKey; type: TypeFilter; page: number }): Promise<FeedPage> {
+  async getFeed({ sort, type, page }: { sort: SortKey; type: FeedScope; page: number }): Promise<FeedPage> {
     const [feed] = await Promise.all([readFile<FeedFile>(FILE_PATHS.feed(sort, type, page)), loadStats()])
     if (!feed) return { items: [], nextPage: null, total: 0, generatedAt: new Date().toISOString() }
     return {
@@ -198,6 +216,20 @@ export const liveApi = {
   async getSearchIndex(): Promise<SearchIndex> {
     const [file] = await Promise.all([readFile<SearchIndexFile>(FILE_PATHS.searchIndex, 60_000), loadStats()])
     return { items: (file?.items ?? []).map(toPrompt), generatedAt: file?.generatedAt ?? new Date().toISOString() }
+  },
+
+  /** CDN: data/skills/index.json */
+  async getSkills(): Promise<Skill[]> {
+    const [file] = await Promise.all([readFile<SkillsFile>(FILE_PATHS.skills), loadSkillStats()])
+    return (file?.items ?? []).map(toSkill)
+  },
+
+  /** CDN: data/skills/<id>.json */
+  async getSkill(id: string): Promise<SkillDetail> {
+    const [file] = await Promise.all([readFile<SkillFile>(FILE_PATHS.skill(id)), loadSkillStats()])
+    if (!file) throw notFound('skill')
+    const skill: ServerSkillDetail = file.skill
+    return { ...skill, stats: skillStatsFor(skill.id) }
   },
 
   /** CDN: data/stats/site.json */
@@ -251,11 +283,13 @@ export const liveApi = {
   async getCreator(handle: string): Promise<CreatorPage> {
     const [file] = await Promise.all([readFile<CreatorFile>(FILE_PATHS.creator(handle.toLowerCase())), loadStats()])
     if (!file) throw notFound('creator')
+    if (file.skills?.length) await loadSkillStats()
     const prompts = file.prompts.map(toPrompt)
     const cards = summarize(prompts)
     return {
       profile: file.profile,
       prompts,
+      skills: (file.skills ?? []).map(toSkill),
       // (A file from before passes existed has none of these.)
       totals: freshestTotals(file.totals ?? cards.totals, cards.totals),
       makes: file.makes ?? cards.makes,
@@ -358,5 +392,21 @@ export const liveApi = {
       auth: true,
       body: banned ? { reason } : undefined,
     })
+  },
+
+  async getCuration(query: string): Promise<CurationItem[]> {
+    const search = query ? `?q=${encodeURIComponent(query)}` : ''
+    return (await call<CurationResponse>('GET', `/admin/choice${search}`, { auth: true })).items
+  },
+
+  /** PATCH /api/admin/prompts/:id or /api/admin/skills/:id */
+  async curate({ kind, id }: { kind: ItemKind; id: string }, change: CurationChange): Promise<void> {
+    await call('PATCH', `/admin/${kind}s/${id}`, { auth: true, body: change })
+    forgetFiles()
+  },
+
+  async removeSkill(id: string, reason: string): Promise<void> {
+    await call('POST', `/admin/skills/${id}/remove`, { auth: true, body: { reason } })
+    forgetFiles()
   },
 }

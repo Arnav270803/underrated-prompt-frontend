@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { AnimatePresence, m } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { AdminChoiceChip } from '@/components/choice/AdminChoice'
 import { FinderChip } from '@/components/finder/Finder'
 import { StatsToggle } from '@/components/prompt/stats'
 import type { SortKey, TypeFilter } from '@/lib/api/types'
@@ -11,10 +12,13 @@ import type { FinderAnswers } from '@/lib/finder'
 interface FilterBarProps {
   /** null: the finder's first answer chose the kind instead. */
   type: TypeFilter | null
+  /** Only what the admin picked. */
+  choice: boolean
   sort: SortKey
   searching: boolean
   answers: FinderAnswers
   onType: (type: TypeFilter) => void
+  onChoice: () => void
   onSort: (sort: SortKey) => void
   onFinder: () => void
   onClearFinder: () => void
@@ -22,43 +26,66 @@ interface FilterBarProps {
 
 const CHIPS: Array<{ id: TypeFilter; label: string }> = [{ id: 'all', label: 'All' }, ...PROMPT_TYPES.map(({ id, label }) => ({ id, label }))]
 
+/** All, and every type. `counts`: how many there are of each. */
+export function TypeChips({
+  label,
+  type,
+  onType,
+  counts,
+}: {
+  label: string
+  type: TypeFilter | null
+  onType: (type: TypeFilter) => void
+  counts?: Record<TypeFilter, number>
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="flex items-center gap-[6px]">
+      {CHIPS.map((chip) => {
+        const active = chip.id === type
+        const Icon = chip.id === 'all' ? null : PROMPT_TYPES.find((t) => t.id === chip.id)?.icon
+        return (
+          <button
+            key={chip.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onType(chip.id)}
+            className={cn(
+              'flex h-[31px] shrink-0 items-center gap-1.5 rounded-full border px-[12px] text-[13px] font-medium transition-colors duration-150',
+              active
+                ? 'border-transparent bg-fg text-ink'
+                : 'border-line bg-card text-fg-2 hover:border-line-2 hover:text-fg',
+            )}
+          >
+            {Icon && <Icon className="size-[14px]" strokeWidth={2} aria-hidden />}
+            {chip.label}
+            {counts && <span className={cn('tabular-nums', active ? 'opacity-70' : 'text-muted')}>{counts[chip.id]}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** A row of chips that scrolls sideways where there's no room for all of them. */
+export function ChipRow({ children }: { children: ReactNode }) {
+  return <div className="no-scrollbar fade-right -mx-1 -my-1 flex min-w-0 flex-1 items-center gap-[6px] overflow-x-auto py-1 pl-1 pr-[22px]">{children}</div>
+}
+
 /**
- * The slim row above the grid: type chips on the left; the finder, the cards' numbers and the sort menu on the right.
- * On phones the finder's chip and the numbers' toggle come first in the row and scroll with it, so they don't take
- * the types' room.
+ * The slim row above the grid: what the admin picked and the type chips on the left; the finder, the cards' numbers and
+ * the sort menu on the right. On phones all of it but the sort menu is in the row and scrolls with it.
  */
-export function FilterBar({ type, sort, searching, answers, onType, onSort, onFinder, onClearFinder }: FilterBarProps) {
+export function FilterBar({ type, choice, sort, searching, answers, onType, onChoice, onSort, onFinder, onClearFinder }: FilterBarProps) {
   const finder = { answers, onOpen: onFinder, onClear: onClearFinder }
   return (
     <div className="flex items-center gap-2 pb-[11px] sm:gap-3">
-      <div className="no-scrollbar fade-right -mx-1 -my-1 flex min-w-0 flex-1 items-center gap-[6px] overflow-x-auto py-1 pl-1 pr-[22px]">
+      <ChipRow>
         <FinderChip {...finder} className="lg:hidden" />
+        <AdminChoiceChip pressed={choice} onToggle={onChoice} />
         <StatsToggle className="sm:hidden" />
-        <div role="tablist" aria-label="Prompt type" className="flex items-center gap-[6px]">
-          {CHIPS.map((chip) => {
-            const active = chip.id === type
-            const Icon = chip.id === 'all' ? null : PROMPT_TYPES.find((t) => t.id === chip.id)?.icon
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => onType(chip.id)}
-                className={cn(
-                  'flex h-[31px] shrink-0 items-center gap-1.5 rounded-full border px-[12px] text-[13px] font-medium transition-colors duration-150',
-                  active
-                    ? 'border-transparent bg-fg text-ink'
-                    : 'border-line bg-card text-fg-2 hover:border-line-2 hover:text-fg',
-                )}
-              >
-                {Icon && <Icon className="size-[14px]" strokeWidth={2} aria-hidden />}
-                {chip.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+        <TypeChips label="Prompt type" type={type} onType={onType} />
+      </ChipRow>
       <FinderChip {...finder} className="max-lg:hidden" />
       <StatsToggle className="max-sm:hidden" />
       {searching ? (

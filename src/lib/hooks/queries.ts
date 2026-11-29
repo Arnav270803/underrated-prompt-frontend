@@ -1,11 +1,11 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthProvider'
 import { api } from '../api'
-import type { SortKey, TrendWindow, TypeFilter } from '../api/types'
+import type { FeedScope, SortKey, TrendWindow } from '../api/types'
 import { freshestStats } from '../presence'
 import { qk } from './keys'
 
-export function useFeed(sort: SortKey, type: TypeFilter, enabled = true) {
+export function useFeed(sort: SortKey, type: FeedScope, enabled = true) {
   return useInfiniteQuery({
     enabled,
     queryKey: qk.feed(sort, type),
@@ -31,6 +31,15 @@ export function useSearchIndex(enabled = true) {
   return useQuery({ queryKey: qk.searchIndex, queryFn: () => api.getSearchIndex(), enabled, staleTime: 5 * 60_000 })
 }
 
+/** Every skill, most popular first. One file: the pages filter it themselves. */
+export function useSkills(enabled = true) {
+  return useQuery({ queryKey: qk.skills, queryFn: () => api.getSkills(), enabled })
+}
+
+export function useSkill(id: string) {
+  return useQuery({ queryKey: qk.skill(id), queryFn: () => api.getSkill(id), enabled: Boolean(id) })
+}
+
 /** Visitors and Live: the stats file, or this browser's last heartbeat reply when that is newer (e.g. after a reload). */
 export function useSiteStats() {
   return useQuery({
@@ -40,8 +49,8 @@ export function useSiteStats() {
   })
 }
 
-export function useCreator(handle: string) {
-  return useQuery({ queryKey: qk.creator(handle), queryFn: () => api.getCreator(handle), enabled: Boolean(handle) })
+export function useCreator(handle: string, enabled = true) {
+  return useQuery({ queryKey: qk.creator(handle), queryFn: () => api.getCreator(handle), enabled: enabled && Boolean(handle) })
 }
 
 export function useMe() {
@@ -84,4 +93,9 @@ export function useAdminReports(enabled: boolean) {
 
 export function useAdminAvatars(enabled: boolean) {
   return useQuery({ queryKey: qk.avatars, queryFn: () => api.getAvatars(), enabled })
+}
+
+/** What the admin picked or credited, or (with a query) whatever matches it. The last list stays up while the next one loads. */
+export function useCuration(query: string) {
+  return useQuery({ queryKey: qk.curation(query), queryFn: () => api.getCuration(query), placeholderData: keepPreviousData })
 }

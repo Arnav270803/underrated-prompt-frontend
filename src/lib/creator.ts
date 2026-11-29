@@ -2,10 +2,11 @@
 import { type CreatorItem, type CreatorSummary, type CreatorTotals, summarizeCreator } from '../contract/creator.ts'
 import type { Prompt } from './api/types'
 
-const creatorItem = ({ type, variables, images, sampleOutput, stats }: Prompt): CreatorItem => ({
+const creatorItem = ({ type, variables, images, sampleOutput, credit, stats }: Prompt): CreatorItem => ({
   type,
   variables,
   showsResult: Boolean(sampleOutput?.trim()) || images.some((image) => image.role === 'result'),
+  credited: Boolean(credit),
   stats,
 })
 

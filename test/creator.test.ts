@@ -29,6 +29,14 @@ describe('a pass', () => {
     assert.equal(summarize([input, prompt({ image: true }), prompt({ image: true })]).badges.includes('show-and-tell'), false)
   })
 
+  it("somebody else's work adds to the totals, and to nothing else", () => {
+    const own = prompt({ type: 'image', stats: [1, 1, 10] })
+    const posted = Array.from({ length: 9 }, () => ({ ...prompt({ type: 'fun', variables: ['x'], image: true, stats: [2, 0, 50] }), credit: { authors: [{ name: 'ann' }] } }))
+    const pass = summarize([own, ...posted])
+    assert.deepEqual(pass.totals, { prompts: 10, likes: 19, copies: 1, impressions: 4600, used: 460 })
+    assert.deepEqual([pass.makes, pass.badges], [[{ type: 'image', percent: 100 }], []])
+  })
+
   it('with nothing approved is empty', () => {
     assert.deepEqual(summarize([]), { totals: { prompts: 0, likes: 0, copies: 0, impressions: 0, used: 0 }, makes: [], badges: [] })
   })

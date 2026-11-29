@@ -191,6 +191,13 @@ describe('the list to filter', () => {
     for (const type of ['all', ...PROMPT_TYPES] as TypeFilter[]) assert.equal(feedOf({ tool: 'Claude', time: 'deep' }, type), type)
   })
 
+  it("is the admin's picks, of every type, where only those are wanted", () => {
+    for (const type of ['all', ...PROMPT_TYPES] as TypeFilter[]) {
+      assert.equal(feedOf({}, type, true), 'choice')
+      assert.equal(feedOf({ make: 'code', tool: 'Claude' }, type, true), 'choice')
+    }
+  })
+
   it('always holds every prompt that fits', () => {
     const site = PROMPT_TYPES.map((type) => prompt({ type }))
     for (const { id, types } of MAKE_OPTIONS) {
@@ -226,6 +233,21 @@ describe('what fits', () => {
   it('nothing answered: everything fits', () => {
     assert.deepEqual(ids(sift(feed, {}).fitting), ids(feed))
     assert.deepEqual(sift(feed, {}).close, [])
+  })
+
+  it('a list with every type in it keeps to the chosen one; the first answer takes its place', () => {
+    assert.deepEqual(ids(sift(feed, {}, 'video').fitting), [film.id])
+    assert.deepEqual(ids(sift(feed, { time: 'quick' }, 'image').fitting), [quickPhoto.id])
+    assert.deepEqual(ids(sift(feed, { time: 'quick' }, 'image').close), [slowPhoto.id])
+    assert.deepEqual(ids(sift(feed, { make: 'write' }, 'image').fitting), [email.id])
+    assert.deepEqual(sift(feed, {}, 'fun'), { fitting: [], close: [] })
+  })
+
+  it('a prompt that names no tool says so', () => {
+    const bare = prompt({ tools: [] })
+    assert.equal(worksWith(bare, 'Suno'), false)
+    assert.deepEqual(differences(bare, { tool: 'Suno' }), ['Names no tool'])
+    assert.deepEqual(differences(bare, {}), [])
   })
 
   it('close prompts are of the right kind, fewest misses first, and say what differs', () => {

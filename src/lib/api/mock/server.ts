@@ -11,7 +11,11 @@ import {
   type CheckIn,
   type CreatorPage,
   type CreatorProfile,
+  type CurationChange,
+  type CurationItem,
   type FeedPage,
+  type FeedScope,
+  type ItemKind,
   type ProfileInput,
   type Prompt,
   type PromptDraft,
@@ -22,18 +26,21 @@ import {
   type SearchIndex,
   type Session,
   type SiteStats,
+  type Skill,
+  type SkillDetail,
   type SortKey,
   type Submission,
   type TrendWindow,
-  type TypeFilter,
 } from '../types'
 import { LIMITS } from '../../catalog'
 import { summarize } from '../../creator'
+import { curated } from '../../credit'
 import type { Events } from '../../event-log'
 import { blobToDataUrl } from '../../image'
 import { extractVariables, makeId, normalizeForDuplicateCheck, slugify } from '../../prompt-utils'
 import { readJSON, writeJSON } from '../../storage'
 import { SEED_CREATORS, SEED_PROMPTS } from './seed'
+import { SEED_SKILLS } from './seed-skills'
 import { similarity } from './similarity'
 
 const PAGE_SIZE = 20
@@ -48,6 +55,8 @@ const KEYS = {
   presence: 'up:mock:presence',
   reports: 'up:mock:reports',
   bans: 'up:mock:bans',
+  curation: 'up:mock:curation',
+  removedSkills: 'up:mock:removed-skills',
 } as const
 
 const RESERVED_HANDLES = new Set([
@@ -111,8 +120,12 @@ function toPublicPrompt(stored: StoredSubmission): Prompt {
   return prompt
 }
 
+/** What the admin changed in this browser: picks, and credits. */
+const loadCuration = () => readJSON<Record<string, CurationChange>>(KEYS.curation, {})
+
 /** Every published prompt with this browser's own likes, copies, uses and impressions added to the seed numbers. */
 function allPublished(): Prompt[] {
+  const curation = loadCuration()
   const likes = readSet(KEYS.likes)
   const copies = readSet(KEYS.copies)
   const seen = readSet(KEYS.seen)
@@ -121,7 +134,7 @@ function allPublished(): Prompt[] {
     .filter((s) => s.status === 'published')
     .map(toPublicPrompt)
   return [...SEED_PROMPTS, ...fromUsers].map((p) => ({
-    ...p,
+    ...curated(p, curation[p.id] ?? {}),
     author: { ...p.author, avatarUrl: avatarOf(p.author.handle) },
     stats: {
       likes: p.stats.likes + (likes.has(p.id) ? 1 : 0),
@@ -131,6 +144,35 @@ function allPublished(): Prompt[] {
     },
   }))
 }
+
+/** The same for skills, most popular first. */
+function allSkills(): SkillDetail[] {
+  const curation = loadCuration()
+  const removed = readSet(KEYS.removedSkills)
+  const seen = readSet(KEYS.seen)
+  const used = readSet(KEYS.used)
+  return SEED_SKILLS.filter(({ id }) => !removed.has(id))
+    .map((s) => ({
+      ...curated(s, curation[s.id] ?? {}),
+      stats: {
+        impressions: s.stats.impressions + (seen.has(s.id) ? 1 : 0),
+        used: s.stats.used + (used.has(s.id) ? 1 : 0),
+      },
+    }))
+    .sort((a, b) => b.stats.impressions + 50 * b.stats.used - (a.stats.impressions + 50 * a.stats.used))
+}
+
+const toCuration = (kind: ItemKind, title: string, item: Prompt | Skill): CurationItem => ({
+  kind,
+  id: item.id,
+  slug: item.slug,
+  title,
+  type: item.type,
+  author: item.author,
+  adminChoice: item.adminChoice === true,
+  credit: item.credit ?? null,
+  publishedAt: item.publishedAt,
+})
 
 function findPublished(id: string): Prompt {
   const prompt = allPublished().find((p) => p.id === id)
@@ -278,10 +320,10 @@ function applyDraft(target: StoredSubmission, draft: PromptDraft) {
 
 export const mockApi = {
   /** CDN: /data/feed/<sort>/<type>/<page>.json, written by the publisher. */
-  async getFeed({ sort, type, page }: { sort: SortKey; type: TypeFilter; page: number }): Promise<FeedPage> {
+  async getFeed({ sort, type, page }: { sort: SortKey; type: FeedScope; page: number }): Promise<FeedPage> {
     await wait()
     const list = sortPrompts(
-      allPublished().filter((p) => type === 'all' || p.type === type),
+      allPublished().filter((p) => type === 'all' || (type === 'choice' ? p.adminChoice : p.type === type)),
       sort,
     )
     const start = (page - 1) * PAGE_SIZE
@@ -332,6 +374,20 @@ export const mockApi = {
   async getSearchIndex(): Promise<SearchIndex> {
     await wait(60, 160)
     return { items: allPublished(), generatedAt: nowIso() }
+  },
+
+  /** CDN: /data/skills/index.json */
+  async getSkills(): Promise<Skill[]> {
+    await wait()
+    return allSkills()
+  },
+
+  /** CDN: /data/skills/<id>.json */
+  async getSkill(id: string): Promise<SkillDetail> {
+    await wait(80, 200)
+    const skill = allSkills().find((s) => s.id === id)
+    if (!skill) throw new ApiError('That skill was not found.', 404)
+    return skill
   },
 
   /** CDN: /data/stats.json */
@@ -409,7 +465,7 @@ export const mockApi = {
       allPublished().filter((p) => p.author.handle === profile.handle),
       'new',
     )
-    return { profile, prompts, ...summarize(prompts) }
+    return { profile, prompts, skills: allSkills().filter((s) => s.author.handle === profile.handle), ...summarize(prompts) }
   },
 
   /* ---- signed-in creator ---- */
@@ -680,5 +736,30 @@ export const mockApi = {
     if (banned) bans.add(handle)
     else bans.delete(handle)
     saveSet(KEYS.bans, bans)
+  },
+
+  /** GET /api/admin/choice?q= */
+  async getCuration(query: string): Promise<CurationItem[]> {
+    requireAdmin()
+    await wait(100, 220)
+    const q = query.trim().toLowerCase()
+    return [...allPublished().map((p) => toCuration('prompt', p.title, p)), ...allSkills().map((s) => toCuration('skill', s.name, s))]
+      .filter((item) => (q ? item.title.toLowerCase().includes(q) || item.id === query.trim() : item.adminChoice || item.credit))
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+  },
+
+  /** PATCH /api/admin/prompts/:id · /api/admin/skills/:id */
+  async curate({ id }: { kind: ItemKind; id: string }, change: CurationChange): Promise<void> {
+    requireAdmin()
+    await wait(150, 300)
+    const curation = loadCuration()
+    writeJSON(KEYS.curation, { ...curation, [id]: { ...curation[id], ...change } })
+  },
+
+  /** POST /api/admin/skills/:id/remove */
+  async removeSkill(id: string, _reason: string): Promise<void> {
+    requireAdmin()
+    await wait(200, 400)
+    saveSet(KEYS.removedSkills, new Set([...readSet(KEYS.removedSkills), id]))
   },
 }

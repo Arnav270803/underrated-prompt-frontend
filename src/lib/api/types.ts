@@ -1,3 +1,4 @@
+import type { CreditAuthor, CreditDetail } from '../../contract/credit'
 import type { CreatorSummary } from '../../contract/creator'
 import type { Events } from '../event-log'
 
@@ -19,6 +20,8 @@ export type PromptType =
   | 'other'
 
 export type TypeFilter = PromptType | 'all'
+/** What a list of prompts covers: one type, all of them, or the admin's picks (of every type). */
+export type FeedScope = TypeFilter | 'choice'
 /** Every sort lists every published prompt in its scope; only the order differs. `popular` is the default. */
 export type SortKey = 'popular' | 'trending' | 'underrated' | 'copied' | 'top' | 'new'
 export type TrendWindow = 'day' | 'week' | 'month' | 'all'
@@ -73,9 +76,49 @@ export interface Prompt {
   sampleOutput?: string
   tips?: string
   settings?: string
+  /** Who posted it. */
   author: AuthorRef
+  /** Who made it, when that is somebody else. (A card has only the first part of it: authors, source, licence.) */
+  credit?: CreditDetail
+  /** Picked by the admin. */
+  adminChoice?: boolean
   publishedAt: string
   stats: PromptStats
+}
+
+/** One way to install a skill, or one step of it: something to copy, or something to do. */
+export interface InstallStep {
+  label: string
+  command?: string
+  text?: string
+}
+
+/** Instructions for an AI agent (a SKILL.md), as a card shows them. */
+export interface Skill {
+  /** Like a prompt's: 10 characters, and the last part of the URL: /skills/<slug>-<id>. No prompt has the same one. */
+  id: string
+  slug: string
+  /** As its author calls it: "logo-design". */
+  name: string
+  type: PromptType
+  whatItDoes: string
+  /** The first thing to copy of its install instructions. */
+  command?: string
+  /** What it is written in, when that isn't English. */
+  language?: string
+  author: AuthorRef
+  credit?: CreditDetail
+  adminChoice?: boolean
+  publishedAt: string
+  stats: Pick<PromptStats, 'impressions' | 'used'>
+}
+
+export interface SkillDetail extends Skill {
+  /** The whole SKILL.md. */
+  body: string
+  install: InstallStep[]
+  requirements?: string
+  caveats: string[]
 }
 
 export interface FeedPage {
@@ -114,10 +157,11 @@ export interface CreatorProfile {
   avatarUrl?: string | null
 }
 
-/** A creator's pass (totals, what they make, badges) and their approved prompts. */
+/** A creator's pass (totals, what they make, badges), their approved prompts, and skills they posted. */
 export interface CreatorPage extends CreatorSummary {
   profile: CreatorProfile
   prompts: Prompt[]
+  skills: Skill[]
 }
 
 /** A picture ready to upload: square, 256 × 256, small. */
@@ -209,6 +253,32 @@ export interface ReportItem {
   }
 }
 
+export type ItemKind = 'prompt' | 'skill'
+
+/** A published prompt or skill, as the admin sees it: whether it is a pick, and whose it is. */
+export interface CurationItem {
+  kind: ItemKind
+  id: string
+  slug: string
+  title: string
+  type: PromptType
+  author: AuthorRef
+  adminChoice: boolean
+  credit: CreditDetail | null
+  publishedAt: string
+}
+
+/** A credit as the admin types it: "" is left out. */
+export interface CreditInput extends Required<Omit<CreditDetail, 'authors'>> {
+  authors: Array<Required<CreditAuthor>>
+}
+
+/** What is left out stays as it is; a credit of null is taken away. */
+export interface CurationChange {
+  adminChoice?: boolean
+  credit?: CreditInput | null
+}
+
 export interface MeResult {
   profile: CreatorProfile | null
   isAdmin?: boolean
@@ -224,11 +294,14 @@ export interface CheckIn extends Events {
 
 /** What the pages call. Two implementations: ./live (the real backend) and ./mock (the in-browser demo). */
 export interface Api {
-  getFeed(args: { sort: SortKey; type: TypeFilter; page: number }): Promise<FeedPage>
+  getFeed(args: { sort: SortKey; type: FeedScope; page: number }): Promise<FeedPage>
   getTrending(window: TrendWindow): Promise<RankedPrompt[]>
   getPrompt(id: string): Promise<Prompt>
   getRelated(id: string): Promise<Prompt[]>
   getSearchIndex(): Promise<SearchIndex>
+  /** Every skill, most popular first. */
+  getSkills(): Promise<Skill[]>
+  getSkill(id: string): Promise<SkillDetail>
   getSiteStats(): Promise<SiteStats>
   /** Checks in. Returns the counters. */
   heartbeat(input: CheckIn): Promise<SiteStats>
@@ -260,6 +333,11 @@ export interface Api {
   getAvatars(): Promise<AvatarItem[]>
   takeDownAvatar(handle: string): Promise<void>
   setBan(handle: string, banned: boolean, reason?: string): Promise<void>
+  /** What the admin picked or credited, newest first; with a query, anything published whose title or ID has it. */
+  getCuration(query: string): Promise<CurationItem[]>
+  /** The Admin choice flag and the credit of something published. */
+  curate(item: { kind: ItemKind; id: string }, change: CurationChange): Promise<void>
+  removeSkill(id: string, reason: string): Promise<void>
 }
 
 export class ApiError extends Error {

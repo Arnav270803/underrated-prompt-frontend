@@ -2,7 +2,20 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { useAuth } from '@/auth/AuthProvider'
 import { ERROR_CODES } from '@/contract/errors'
 import { api } from '../api'
-import { ApiError, type AvatarImage, type MeResult, type ProfileInput, type Prompt, type PromptDraft, type PromptStats } from '../api/types'
+import {
+  ApiError,
+  type AvatarImage,
+  type CurationChange,
+  type CurationItem,
+  type ItemKind,
+  type MeResult,
+  type ProfileInput,
+  type Prompt,
+  type PromptDraft,
+  type PromptStats,
+  type SkillDetail,
+} from '../api/types'
+import { curated } from '../credit'
 import { recordUsed } from '../metrics'
 import { ensurePresence } from '../presence'
 import { getVisitorId } from '../visitor'
@@ -26,8 +39,13 @@ const AFTER_PUBLISH_MS = [40_000, 80_000, 140_000]
  * the lists from before the change: a new prompt missing from All. So they're read now and again a few times
  * after, and whatever is on screen, All included, catches up by itself.
  */
-function refreshPublicDataAfterPublish(queryClient: QueryClient) {
-  for (const delay of AFTER_PUBLISH_MS) setTimeout(() => void refreshPublicData(queryClient), delay)
+function refreshPublicDataAfterPublish(queryClient: QueryClient, alsoThen?: readonly unknown[]) {
+  for (const delay of AFTER_PUBLISH_MS) {
+    setTimeout(() => {
+      void refreshPublicData(queryClient)
+      if (alsoThen) void queryClient.invalidateQueries({ queryKey: alsoThen })
+    }, delay)
+  }
   return refreshPublicData(queryClient)
 }
 
@@ -186,7 +204,45 @@ export function useRemovePrompt() {
     onSuccess: (_result, { id }) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.reports }),
+        queryClient.invalidateQueries({ queryKey: ['admin-choice'] }),
         queryClient.removeQueries({ queryKey: qk.prompt(id) }),
+        refreshPublicDataAfterPublish(queryClient),
+      ]),
+  })
+}
+
+/**
+ * Admin: makes a published prompt or skill an Admin choice (or not any more), or changes its credit. Its own page shows
+ * it at once; the lists, and everyone else, once the publisher has run.
+ */
+export function useCurate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ kind, id, change }: { kind: ItemKind; id: string; change: CurationChange }) => api.curate({ kind, id }, change),
+    onSuccess: (_result, { kind, id, change }) => {
+      if (kind === 'prompt') queryClient.setQueryData<Prompt>(qk.prompt(id), (prev) => prev && curated(prev, change))
+      else queryClient.setQueryData<SkillDetail>(qk.skill(id), (prev) => prev && curated(prev, change))
+      queryClient.setQueriesData<CurationItem[]>({ queryKey: ['admin-choice'] }, (list) =>
+        list?.map((item) => {
+          if (item.kind !== kind || item.id !== id) return item
+          const { adminChoice = false, credit = null } = curated({ adminChoice: item.adminChoice, credit: item.credit ?? undefined }, change)
+          return { ...item, adminChoice, credit }
+        }),
+      )
+      void refreshPublicDataAfterPublish(queryClient, kind === 'prompt' ? qk.prompt(id) : qk.skill(id))
+    },
+  })
+}
+
+/** Admin: take a skill down. */
+export function useRemoveSkill() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.removeSkill(id, reason),
+    onSuccess: (_result, { id }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-choice'] }),
+        queryClient.removeQueries({ queryKey: qk.skill(id) }),
         refreshPublicDataAfterPublish(queryClient),
       ]),
   })

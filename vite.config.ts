@@ -86,6 +86,8 @@ export default defineConfig(({ mode }) => {
               { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
               { name: 'router', test: /node_modules[\\/]react-router[\\/]/ },
               { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/ },
+              // What most pages need, in one file. (Left to itself it ends up in some 20 tiny ones, all needed at once.)
+              { name: 'shared', test: /[\\/]src[\\/]/, minShareCount: 8 },
             ],
           },
         },

@@ -1,7 +1,10 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, Copy, Lightbulb, Play, SearchX, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Copy, Lightbulb, Play, SearchX, SlidersHorizontal } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { AdminChoiceButton, AdminStrip, EditCreditButton } from '@/components/admin/curation'
 import { RemovePromptButton } from '@/components/admin/moderation'
+import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
+import { CreditBox } from '@/components/credit/CreditBox'
 import { CreatorCard } from '@/components/profile/CreatorCard'
 import { BookmarkButton, LikeButton } from '@/components/prompt/actions'
 import { HighlightedPrompt, ToolChip, TypeBadge } from '@/components/prompt/bits'
@@ -11,6 +14,7 @@ import { PromptBox } from '@/components/prompt/PromptBox'
 import { PromptGrid } from '@/components/prompt/PromptCard'
 import { ChecklistView, CodeView, TextView } from '@/components/prompt/previews'
 import { PageStats, StatsToggle } from '@/components/prompt/stats'
+import { BackLink } from '@/components/ui/BackLink'
 import { buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
 import type { CreatorPage, Prompt } from '@/lib/api/types'
@@ -65,22 +69,32 @@ export default function PromptPage() {
 function PromptDetail({ prompt }: { prompt: Prompt }) {
   const { isAdmin } = useIsAdmin()
   const navigate = useNavigate()
-  const creator = useCreator(prompt.author.handle)
-  const page = creator.data && { ...creator.data, totals: totalsNow(creator.data, prompt) }
+  const { credit } = prompt
+  // Who it's about is whoever made it. If somebody else posted it, their pass and their other prompts aren't.
+  const own = !credit
+  const creator = useCreator(prompt.author.handle, own)
+  const page = own && creator.data ? { ...creator.data, totals: totalsNow(creator.data, prompt) } : undefined
+  const pageLoading = own && creator.isPending
   const pictures = pagePictures(prompt)
+  const item = { kind: 'prompt', id: prompt.id, title: prompt.title } as const
 
   return (
     <Page className={cn(COLUMN, 'pb-8')}>
       <title>{`${prompt.title} · Underrated Prompts`}</title>
       <meta name="description" content={prompt.whatItDoes} />
 
-      <BackLink />
+      <BackLink to="/">Back to prompts</BackLink>
 
       <header className="mt-4">
         <div className="flex flex-wrap items-center gap-2">
           <Link to={`/?type=${prompt.type}`} title="More of this kind" className="rounded-full transition-opacity hover:opacity-80">
             <TypeBadge type={prompt.type} />
           </Link>
+          {prompt.adminChoice && (
+            <Link to="/?choice=1" title="Everything the admin picked" className="rounded-full transition-opacity hover:opacity-80">
+              <AdminChoiceBadge variant="page" />
+            </Link>
+          )}
           {prompt.tools.map((tool) => (
             <Link key={tool} to={`/?q=${encodeURIComponent(tool)}`} title={`Prompts for ${tool}`} className="rounded-full transition-opacity hover:opacity-80">
               <ToolChip tool={tool} />
@@ -99,46 +113,34 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
         <p className="mt-3 break-words text-[16.5px] leading-relaxed text-fg-2 sm:text-[18px]">{prompt.whatItDoes}</p>
       </header>
 
-      <CreatorCard author={prompt.author} page={page} loading={creator.isPending} className="mt-6" />
+      {credit ? (
+        <CreditBox credit={credit} author={prompt.author} className="mt-6" />
+      ) : (
+        <CreatorCard author={prompt.author} page={page} loading={pageLoading} className="mt-6" />
+      )}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-y border-line py-4">
         <PageStats stats={prompt.stats} more={[{ label: 'Copies', value: prompt.stats.copies, icon: Copy }]} />
         <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap sm:-mr-3">
           <LikeButton prompt={prompt} />
           <BookmarkButton prompt={prompt} withLabel />
-          <ShareLinkButton prompt={prompt} />
+          <ShareLinkButton path={promptPath(prompt)} title={prompt.title} text={prompt.whatItDoes} />
           <ReportButton prompt={prompt} />
         </div>
       </div>
       {isAdmin && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-xl border border-dashed border-line-2 py-2.5 pl-4 pr-2.5">
-          <p className="flex items-center gap-2 text-[13px] text-muted">
-            <ShieldCheck className="size-4 text-accent" aria-hidden />
-            Only admins see this
-          </p>
+        <AdminStrip>
+          <AdminChoiceButton item={item} on={prompt.adminChoice === true} />
+          <EditCreditButton item={item} credit={credit} />
           <RemovePromptButton promptId={prompt.id} title={prompt.title} onRemoved={() => navigate('/')} />
-        </div>
+        </AdminStrip>
       )}
 
       {pictures && <PagePictures pictures={pictures} className="mt-5" />}
       <PromptBox prompt={prompt} className="mt-5" />
       <Extras prompt={prompt} />
-      <More prompt={prompt} creator={page} creatorLoading={creator.isPending} />
+      <More prompt={prompt} creator={page} creatorLoading={pageLoading} />
     </Page>
-  )
-}
-
-function BackLink() {
-  const navigate = useNavigate()
-  return (
-    <button
-      type="button"
-      onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
-      className="-ml-1 inline-flex min-h-10 items-center gap-2 rounded-lg px-1 text-[14px] font-medium text-muted transition-colors hover:text-fg"
-    >
-      <ArrowLeft className="size-4" aria-hidden />
-      Back to prompts
-    </button>
   )
 }
 

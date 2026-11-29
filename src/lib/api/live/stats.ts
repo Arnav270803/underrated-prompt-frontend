@@ -3,9 +3,9 @@
  * at most once a minute. Your own like or copy shows at once: it's kept as a pending change on top of the file until
  * the file catches up (or three minutes pass), so the count never jumps back.
  */
-import type { PromptStatsFile } from '@/contract'
+import { FILE_PATHS, type PromptStatsFile, type SkillStatsFile } from '@/contract'
 import { readJSON, writeJSON } from '../../storage'
-import type { PromptStats } from '../types'
+import type { PromptStats, Skill } from '../types'
 import { readFile } from './http'
 
 const PENDING_KEY = 'up:pending-stats'
@@ -61,10 +61,27 @@ function settle() {
 
 /** Loads the counters file (shared by everything on the page for a few seconds). */
 export async function loadStats(): Promise<void> {
-  const next = await readFile<PromptStatsFile>('data/stats/prompts.json', 15_000)
+  const next = await readFile<PromptStatsFile>(FILE_PATHS.promptStats, 15_000)
   if (next) file = next
   settle()
 }
+
+/* ---------------------------------------------------------------- skills */
+
+let skillFile: SkillStatsFile | null = null
+
+/** Skills have a counters file of their own, so that pages without skills needn't read it. */
+export async function loadSkillStats(): Promise<void> {
+  const next = await readFile<SkillStatsFile>(FILE_PATHS.skillStats, 15_000)
+  if (next) skillFile = next
+}
+
+export function skillStatsFor(id: string): Skill['stats'] {
+  const [used, impressions] = skillFile?.skills[id] ?? [0, 0]
+  return { impressions, used }
+}
+
+/* ---------------------------------------------------------------- prompts */
 
 /** The counters to show for a prompt: the file's numbers plus your own changes it doesn't include yet. */
 export function statsFor(id: string): PromptStats {
