@@ -24,6 +24,7 @@ import {
   ApiError,
   type AvatarImage,
   type AvatarItem,
+  type CheckIn,
   type CreatorPage,
   type CreatorProfile,
   type FeedPage,
@@ -43,7 +44,6 @@ import {
   type TypeFilter,
 } from '../types'
 import { freshestTotals, summarize } from '../../creator'
-import type { Events } from '../../event-log'
 import { beacon, call, forgetFiles, readFile } from './http'
 import { addPending, loadStats, statsFor } from './stats'
 
@@ -206,15 +206,19 @@ export const liveApi = {
     return { visitors: file?.visitors ?? 0, live: Math.max(1, file?.live ?? 1), generatedAt: file?.generatedAt ?? new Date().toISOString() }
   },
 
-  /** POST /api/presence: registers this browser, reports what it saw and used, returns the counters and the pace. */
-  async heartbeat({ seen, used }: { visitorId: string } & Events): Promise<SiteStats> {
-    const reply = await call<{ visitors: number; live: number; next: number }>('POST', '/presence', { body: { seen, used } })
+  /**
+   * POST /api/presence: registers this browser, reports what it saw and used, returns the counters and the pace. The
+   * reply also sets the cookie that backs up the browser's ID (src/lib/visitor.ts).
+   */
+  async heartbeat({ temporary, seen, used }: CheckIn): Promise<SiteStats> {
+    const body = { seen, used, temporary: temporary || undefined }
+    const reply = await call<{ visitors: number; live: number; next: number }>('POST', '/presence', { body })
     return { ...reply, generatedAt: new Date().toISOString() }
   },
 
   /** POST /api/presence (leaving): the same report from a page that is hidden or closing. */
-  async leave({ visitorId, seen, used }: { visitorId: string } & Events): Promise<boolean> {
-    return beacon('/presence', { visitorId, seen, used, leaving: true })
+  async leave({ visitorId, temporary, seen, used }: CheckIn): Promise<boolean> {
+    return beacon('/presence', { visitorId, seen, used, temporary: temporary || undefined, leaving: true })
   },
 
   /** PUT /api/prompts/:id/like: one like per browser. */

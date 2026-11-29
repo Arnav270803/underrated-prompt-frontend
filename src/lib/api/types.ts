@@ -95,7 +95,9 @@ export interface SearchIndex {
 }
 
 export interface SiteStats {
+  /** Unique visitors: browsers, each counted once, ever. */
   visitors: number
+  /** Browsers on the site right now. */
   live: number
   generatedAt: string
   /** Seconds until the next heartbeat, set by the server (live backend). */
@@ -213,6 +215,13 @@ export interface MeResult {
   banned?: boolean
 }
 
+/** What a browser checks in with: who it is (src/lib/visitor.ts), and what it saw and used since the last report. */
+export interface CheckIn extends Events {
+  visitorId: string
+  /** It keeps no ID, so this one ends with the page: live, but not a visitor. */
+  temporary: boolean
+}
+
 /** What the pages call. Two implementations: ./live (the real backend) and ./mock (the in-browser demo). */
 export interface Api {
   getFeed(args: { sort: SortKey; type: TypeFilter; page: number }): Promise<FeedPage>
@@ -221,10 +230,10 @@ export interface Api {
   getRelated(id: string): Promise<Prompt[]>
   getSearchIndex(): Promise<SearchIndex>
   getSiteStats(): Promise<SiteStats>
-  /** Checks in, with what this browser saw and used since the last report. Returns the counters. */
-  heartbeat(input: { visitorId: string } & Events): Promise<SiteStats>
+  /** Checks in. Returns the counters. */
+  heartbeat(input: CheckIn): Promise<SiteStats>
   /** The same report as the page is hidden or closes: nobody waits for a reply. False: it couldn't be sent. */
-  leave(input: { visitorId: string } & Events): Promise<boolean>
+  leave(input: CheckIn): Promise<boolean>
   like(id: string, visitorId: string): Promise<PromptStats>
   unlike(id: string, visitorId: string): Promise<PromptStats>
   recordCopy(id: string, visitorId: string): Promise<PromptStats>

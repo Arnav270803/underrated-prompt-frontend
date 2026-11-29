@@ -5,13 +5,13 @@ import { ApiError, api, type SiteStats } from './api'
 import { qk } from './hooks/keys'
 import { eventsSent, eventsWaiting, nextEvents, putBackEvents, takeEvents, whenFull } from './metrics'
 import { readJSON, writeJSON } from './storage'
-import { getVisitorId } from './visitor'
+import { getVisitorId, visitorIdentity } from './visitor'
 
 /**
  * Visitors / Live counters, and how impressions and uses reach the server (docs/ARCHITECTURE.md §4.6 and §4.7 in the
  * backend repo).
  *
- * Each browser is one visitor, counted the first time the server hears from it. To keep that cheap, a browser
+ * Each browser is one visitor, counted once: the first time the server hears from it. To keep that cheap, a browser
  * sends at most one heartbeat per interval, however many tabs it has open and however often it reloads:
  *  - The last heartbeat (when it went out, the pace the server asked for, the counters it returned) is shared by
  *    every tab through localStorage. A reload, another tab or a click sends nothing until the interval is up, and
@@ -21,6 +21,10 @@ import { getVisitorId } from './visitor'
  *  - Impressions and uses (src/lib/metrics.ts) ride along, at most a batch at a time. They wait in localStorage, so a
  *    reload or a closed tab doesn't lose them. A full batch sends the heartbeat early. A page that is hidden or
  *    closes sends what is waiting as a beacon, which isn't a heartbeat: it doesn't make the browser live.
+ *
+ * A browser that keeps nothing (src/lib/visitor.ts) has a new ID on every page, and says so: the server shows it as
+ * live and counts nothing else of it. Its pages can't share a heartbeat, so each has its own, and takes itself off Live
+ * when it goes away (a reload is then not one more person).
  */
 const FIRST_BEAT_DELAY = 3_000
 const DEFAULT_INTERVAL = 60
@@ -123,10 +127,10 @@ let inFlight: Promise<void> | null = null
 /** Sends a heartbeat now, with the next batch of events, and shares the reply with every tab. */
 export function sendHeartbeat(queryClient: QueryClient): Promise<void> {
   if (inFlight) return inFlight
-  const visitorId = getVisitorId()
+  const { id: visitorId, temporary } = visitorIdentity()
   const events = nextEvents(BATCH)
   inFlight = api
-    .heartbeat({ visitorId, ...events })
+    .heartbeat({ visitorId, temporary, ...events })
     .then((stats) => {
       failedAt = null
       eventsSent(events)
@@ -166,14 +170,19 @@ export function ensurePresence(queryClient: QueryClient, options: { again?: bool
  * is waiting now. Not before this browser's first heartbeat, though: a bounce isn't a visit, so it waits for the next
  * one. Nobody hears back, so the events count as sent, unless the browser wouldn't take them.
  */
-function reportBeforeLeaving() {
+function reportBeforeLeaving({ type }: Event) {
   const last = readBeat()
   if (!last) return
+  if (visitorIdentity().temporary) {
+    // Nothing to report (see above), but a page that goes away takes its ID along.
+    if (type === 'pagehide') void api.leave({ visitorId: last.vid, temporary: true, seen: [], used: [] }).catch(() => false)
+    return
+  }
   for (let sent = 0; sent < MAX_BEACONS; sent++) {
     const events = takeEvents(BATCH)
     if (!events.seen.length && !events.used.length) return
     api
-      .leave({ visitorId: last.vid, ...events })
+      .leave({ visitorId: last.vid, temporary: false, ...events })
       .catch(() => false)
       .then((ok) => {
         if (!ok) putBackEvents(events)
@@ -207,15 +216,18 @@ export function usePresence(): void {
       schedule(sent === null ? intervalMs() : msUntilDue() || intervalMs())
     }
     const start = () => {
+      // A first visit gets its ID now rather than with the heartbeat: by then it is safely stored, and tabs that were
+      // opened together agree on one.
+      getVisitorId()
       const wait = msUntilDue()
       // Due now (a first visit, or back after a while): wait until the tab has been visible for a few seconds.
       schedule(wait > 0 ? wait : FIRST_BEAT_DELAY)
     }
-    const onVisibility = () => {
+    const onVisibility = (event: Event) => {
       if (document.visibilityState === 'visible') start()
       else {
         stop()
-        reportBeforeLeaving()
+        reportBeforeLeaving(event)
       }
     }
     // A full batch is waiting: bring the next heartbeat forward. (The first one ever keeps its own time.)

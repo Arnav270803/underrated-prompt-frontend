@@ -8,6 +8,7 @@ import {
   ApiError,
   type AvatarImage,
   type AvatarItem,
+  type CheckIn,
   type CreatorPage,
   type CreatorProfile,
   type FeedPage,
@@ -343,11 +344,11 @@ export const mockApi = {
   },
 
   /** POST /api/presence — the once-a-minute heartbeat. Also records what was seen and used. */
-  async heartbeat({ visitorId, ...events }: { visitorId: string } & Events): Promise<SiteStats> {
+  async heartbeat({ visitorId, temporary, ...events }: CheckIn): Promise<SiteStats> {
     await wait(60, 160)
     const state = readPresence()
     tick(state, Date.now())
-    if (!state.seen.includes(visitorId)) {
+    if (!temporary && !state.seen.includes(visitorId)) {
       state.seen.push(visitorId)
       state.visitors += 1
     }
@@ -357,7 +358,7 @@ export const mockApi = {
   },
 
   /** POST /api/presence (leaving) — the last report of a page that is hidden or closing. */
-  async leave({ seen, used }: { visitorId: string } & Events): Promise<boolean> {
+  async leave({ seen, used }: CheckIn): Promise<boolean> {
     recordEvents({ seen, used })
     return true
   },

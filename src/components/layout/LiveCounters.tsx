@@ -34,7 +34,7 @@ export function LiveCounters({ className }: { className?: string }) {
         </span>
       </span>
       <span aria-hidden className="h-[21px] w-px bg-line-3" />
-      <span className="flex items-center gap-[9px]" title="Unique visitors since launch">
+      <span className="flex items-center gap-[9px]" title="Unique visitors: each browser counts once">
         <Users className="size-[19px]" strokeWidth={2} aria-hidden />
         <span>
           {data ? <AnimatedNumber value={data.visitors} /> : <span className="inline-block h-4 w-12 animate-pulse rounded bg-white/10 align-middle" />}{' '}

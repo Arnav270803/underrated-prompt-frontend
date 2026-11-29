@@ -1,35 +1,33 @@
-const KEY = 'up:vid'
-/** What the server accepts as a visitor ID (an RFC 9562 UUID, like zod's z.uuid()). */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-let memoryId: string | null = null
-
-/** A random version-4 UUID, also where crypto.randomUUID is missing (Safari before 15.4). */
-function newId(): string {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40
-  bytes[8] = (bytes[8]! & 0x3f) | 0x80
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
-
 /**
- * The browser's anonymous visitor ID: a random UUID created on the first visit and kept in localStorage.
- * The Visitors counter counts each one once, ever; it also powers Live, view counts, copy counts and likes.
- * It is not linked to the account, and no IP address or cookie is stored with it.
+ * The browser's anonymous visitor ID: a random UUID, created on the first visit and kept. The Visitors counter counts
+ * each one once, ever; it also powers Live, impressions, uses, copies and likes. It is not linked to the account, and no
+ * IP address is stored with it.
+ *
+ * It is kept in localStorage. The fallback is a first-party cookie with the same ID, which the server sets with every
+ * heartbeat reply (docs/ARCHITECTURE.md §4.6 in the backend repo): browsers that delete what scripts stored (Safari, a
+ * week after the last visit) leave that one alone. Only where localStorage can't be used at all does the app set the
+ * cookie itself. A browser that refuses both has an ID for as long as the page is open, and isn't counted.
  */
-export function getVisitorId(): string {
-  try {
-    let id = window.localStorage.getItem(KEY)
-    // A damaged value would make the server refuse every request from this browser.
-    if (!id || !UUID.test(id)) {
-      id = newId()
-      window.localStorage.setItem(KEY, id)
-    }
-    return id
-  } catch {
-    // Storage blocked (some private windows): count this tab as a visitor for this session only.
-    memoryId ??= newId()
-    return memoryId
-  }
+import { VISITOR_COOKIE } from '@/contract/visitor'
+import { cookieFor, type Identity, type IdStore, readCookie, VisitorIdentity } from './visitor-id'
+
+const KEY = 'up:vid'
+
+const local: IdStore = {
+  read: () => window.localStorage.getItem(KEY),
+  write: (id) => window.localStorage.setItem(KEY, id),
 }
+
+const cookie: IdStore = {
+  read: () => readCookie(document.cookie, VISITOR_COOKIE.name),
+  write: (id) => {
+    const { name, maxAgeSeconds } = VISITOR_COOKIE
+    document.cookie = cookieFor(name, id, { maxAgeSeconds, secure: window.location.protocol === 'https:' })
+  },
+}
+
+const identity = new VisitorIdentity([local, cookie])
+
+export const visitorIdentity = (): Identity => identity.get()
+
+export const getVisitorId = (): string => identity.get().id
