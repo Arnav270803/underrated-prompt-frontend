@@ -27,7 +27,8 @@ export async function openImage(file: File): Promise<ImageBitmap> {
   if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) throw new Error('Use a JPG, PNG, WebP or AVIF image.')
   if (file.size > MAX_INPUT_BYTES) throw new Error('That image is over 20 MB. Try a smaller one.')
   try {
-    return await createImageBitmap(file, { imageOrientation: 'from-image' })
+    // (Older browsers refuse this option, and do the same without it.)
+    return await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file))
   } catch {
     throw new Error("This browser couldn't read that image. Try a JPG or PNG.")
   }
