@@ -56,10 +56,11 @@ export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCar
   const path = promptPath(prompt)
   const interactiveMedia = getPreview(prompt).kind === 'beforeAfter'
 
-  // The feed already has the full prompt, so opening it is instant.
+  // The card already has the text, so opening it is instant. Its page has more (tips, settings, the video's link):
+  // what the card has counts as out of date, so the page still reads its own file.
   const warm = () => {
     if (inert) return
-    queryClient.setQueryData(qk.prompt(prompt.id), (prev: Prompt | undefined) => prev ?? prompt)
+    if (!queryClient.getQueryData(qk.prompt(prompt.id))) queryClient.setQueryData(qk.prompt(prompt.id), prompt, { updatedAt: 0 })
     void preloadPromptPage()
   }
 
