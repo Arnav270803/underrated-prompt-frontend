@@ -16,7 +16,7 @@ npm run dev:live   # against the local backend (run `npm run dev` in the backend
 ```bash
 npm run check      # TypeScript, then the tests
 npm run typecheck  # TypeScript
-npm test           # the theme's contrast, the finder, the taste, the visitor ID, what counts as seen and used, creators' passes, marks and photos (Node's own test runner, test/)
+npm test           # the theme's contrast, the finder, the taste, the visitor ID, what counts as seen and used, creators' passes, marks and photos, the prompt page (Node's own test runner, test/)
 npm run build      # production build in dist/ (demo mode)
 npm run build:live # production build against the local backend; `npm run preview:live` serves it
 npm run brand      # redraws the icons and link-preview image in public/ from the mark (brand/README.md)
@@ -49,8 +49,9 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | Path | What |
 |---|---|
 | `src/pages/` | One file per page (Prompts, Trending, prompt detail, Saved, Skills, Profile, Share, Admin…) |
-| `src/components/prompt/` | Prompt cards and their previews (image, before/after, code, checklist, text); `stats.tsx`: impressions and people used, and the Show stats toggle |
-| `src/components/profile/` | The creator pass (front, back, the strap), the photo or mark, and the dialog that crops and uploads a photo |
+| `src/components/prompt/` | Prompt cards and their previews (image, before/after, code, checklist, text); `stats.tsx`: impressions and people used, and the Show stats toggle. The prompt page's parts: `PromptBox.tsx` (the prompt, with its blanks and what to do with it; the only place its text is on that page), `PagePictures.tsx`, `page-actions.tsx` (share, report) |
+| `src/components/profile/` | The creator pass (front, back, the strap), the creator's card on a prompt's page, the photo or mark, and the dialog that crops and uploads a photo |
+| `src/lib/prompt-page.ts` | What goes around the prompt on its page: its pictures, and the lists under it (more from its creator, from the creator's file; more like it, from its own) |
 | `src/lib/avatar-mark.ts`, `badges.ts` | The mark drawn for a creator without a photo, made from the handle alone, and the badges' names, signs and what they take (the rules are in `src/contract/creator.ts`) |
 | `src/lib/crop.ts`, `encode.ts`, `avatar-image.ts` | A photo: the square that's cut out, the quality it needs to stay under 50 KB, the file |
 | `src/components/layout/` | Sidebar, top bar with the Live/Visitors counters and search, mobile tab bar |

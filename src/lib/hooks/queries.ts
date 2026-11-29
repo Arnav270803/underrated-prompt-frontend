@@ -5,8 +5,9 @@ import type { SortKey, TrendWindow, TypeFilter } from '../api/types'
 import { freshestStats } from '../presence'
 import { qk } from './keys'
 
-export function useFeed(sort: SortKey, type: TypeFilter) {
+export function useFeed(sort: SortKey, type: TypeFilter, enabled = true) {
   return useInfiniteQuery({
+    enabled,
     queryKey: qk.feed(sort, type),
     queryFn: ({ pageParam }) => api.getFeed({ sort, type, page: pageParam }),
     initialPageParam: 1,

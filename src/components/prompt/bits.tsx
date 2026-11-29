@@ -1,7 +1,7 @@
 import type { Prompt, PromptStatus, PromptType } from '@/lib/api/types'
 import { TYPE_BY_ID } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
-import { getPreview, splitByVariables } from '@/lib/prompt-utils'
+import { getPreview, splitByVariables, splitForReading } from '@/lib/prompt-utils'
 
 export function TypeBadge({ type, className }: { type: PromptType; className?: string }) {
   const info = TYPE_BY_ID[type]
@@ -39,13 +39,16 @@ export function StatusBadge({ status }: { status: PromptStatus }) {
   )
 }
 
-/** Prompt text with {{blanks}} highlighted, showing filled-in values where given. */
-export function HighlightedPrompt({ body, values = {} }: { body: string; values?: Record<string, string> }) {
+/** Prompt text with {{blanks}} highlighted, showing filled-in values where given. `headings`: "# Role" lines stand out too. */
+export function HighlightedPrompt({ body, values = {}, headings = false }: { body: string; values?: Record<string, string>; headings?: boolean }) {
+  const parts = headings ? splitForReading(body) : splitByVariables(body)
   return (
     <>
-      {splitByVariables(body).map((part, i) =>
-        part.kind === 'text' ? (
-          <span key={i}>{part.value}</span>
+      {parts.map((part, i) =>
+        part.kind !== 'var' ? (
+          <span key={i} className={part.kind === 'heading' ? 'font-semibold text-fg' : undefined}>
+            {part.value}
+          </span>
         ) : (
           <mark
             key={i}

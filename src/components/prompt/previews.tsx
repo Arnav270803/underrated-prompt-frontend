@@ -11,16 +11,16 @@ export function TextView({ heading, text, size = 'card' }: { heading: string | n
   const page = size === 'page'
   const paragraphs = text.split(/\n\s*\n/)
   return (
-    <div className={cn('flex h-full flex-col bg-card-2', page ? 'p-6 sm:p-8' : 'px-[21px] pb-[17px] pt-[23px]')}>
+    <div className={cn('flex h-full flex-col bg-card-2', page ? 'p-5 sm:p-6' : 'px-[21px] pb-[17px] pt-[23px]')}>
       {heading && (
-        <p className={cn('truncate font-semibold text-fg', page ? 'mb-4 text-[20px]' : 'mb-[12px] text-[15.5px] leading-6 tracking-[-0.005em]')}>
+        <p className={cn('font-semibold text-fg', page ? 'mb-3 break-words text-[16px]' : 'mb-[12px] truncate text-[15.5px] leading-6 tracking-[-0.005em]')}>
           {heading}
         </p>
       )}
       <div
         className={cn(
           'min-h-0 flex-1 overflow-hidden rounded-[9px] border border-line bg-inset text-fg-2',
-          page ? 'space-y-4 p-6 text-[15px] leading-[1.75]' : 'fade-bottom space-y-[9px] px-[16px] py-[14px] text-[13px] leading-[1.72]',
+          page ? 'space-y-4 break-words p-5 text-[15px] leading-[1.75] sm:p-6' : 'fade-bottom space-y-[9px] px-[16px] py-[14px] text-[13px] leading-[1.72]',
         )}
       >
         {paragraphs.map((paragraph, i) => (
@@ -38,9 +38,9 @@ export function TextView({ heading, text, size = 'card' }: { heading: string | n
 export function ChecklistView({ heading, items, size = 'card' }: { heading: string | null; items: ChecklistItem[]; size?: 'card' | 'page' }) {
   const page = size === 'page'
   return (
-    <div className={cn('flex h-full flex-col bg-card-2', page ? 'p-6 sm:p-8' : 'pb-4 pl-[27px] pr-[14px] pt-[22px]')}>
+    <div className={cn('flex h-full flex-col bg-card-2', page ? 'p-5 sm:p-6' : 'pb-4 pl-[27px] pr-[14px] pt-[22px]')}>
       {heading && (
-        <p className={cn('truncate font-bold text-fg', page ? 'mb-5 text-[22px]' : 'mb-[14px] text-[17px] leading-6')}>{heading}</p>
+        <p className={cn(page ? 'mb-3 break-words text-[16px] font-semibold text-fg' : 'mb-[14px] truncate text-[17px] font-bold leading-6 text-fg')}>{heading}</p>
       )}
       <ul className="overflow-hidden rounded-[9px] bg-inset">
         {items.map((item, i) => (
@@ -57,7 +57,7 @@ export function ChecklistView({ heading, items, size = 'card' }: { heading: stri
               strokeWidth={2.6}
               aria-hidden
             />
-            <span className="truncate">{item.text}</span>
+            <span className={page ? 'min-w-0 break-words' : 'truncate'}>{item.text}</span>
           </li>
         ))}
       </ul>
@@ -85,7 +85,7 @@ export function CodeView({
 
   return (
     <div className={cn('flex h-full flex-col bg-card-2', page ? 'rounded-xl' : '')}>
-      <div className={cn('flex shrink-0 items-center', page ? 'px-4 pt-4' : 'pl-[13px] pt-[12px]')}>
+      <div className={cn('flex shrink-0 items-center', page ? 'px-4 pt-4 sm:px-6 sm:pt-5' : 'pl-[13px] pt-[12px]')}>
         <div className={cn('flex h-[30px] flex-1 items-center gap-2 rounded-l-[7px] bg-raised pl-[10px]', page && 'rounded-[8px]')}>
           {badge && (
             <span className={cn('grid h-[15px] min-w-[15px] place-items-center rounded-[3px] px-[2px] text-[7.5px] font-extrabold tracking-tight', badge.className)}>
@@ -99,7 +99,7 @@ export function CodeView({
       <pre
         className={cn(
           'min-h-0 flex-1 overflow-hidden font-mono',
-          page ? 'overflow-x-auto px-4 py-4 text-[13px] leading-[1.7]' : 'px-[12px] pt-[9px] text-[11.6px] leading-[16.4px]',
+          page ? 'overflow-x-auto px-4 py-4 text-[13px] leading-[1.7] sm:px-6' : 'px-[12px] pt-[9px] text-[11.6px] leading-[16.4px]',
         )}
       >
         <code>
@@ -192,7 +192,7 @@ export function BeforeAfter({
       onPointerUp={onPointerUp}
       onPointerCancel={() => (drag.current.active = false)}
       onKeyDown={onKeyDown}
-      className={cn('relative h-full w-full cursor-ew-resize touch-pan-y select-none overflow-hidden bg-black', page && 'rounded-xl')}
+      className="relative h-full w-full cursor-ew-resize touch-pan-y select-none overflow-hidden bg-black"
     >
       <img src={page ? after.url : (after.thumbUrl ?? after.url)} alt={after.alt} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}>

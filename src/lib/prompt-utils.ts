@@ -69,6 +69,40 @@ export function fillVariables(text: string, values: Record<string, string>): str
     .join('')
 }
 
+/* ---------------------------------------------------------------- headings */
+
+/** "# Role", "## Rules": how people divide a long prompt. */
+const HEADING = /^#{1,6}[ \t]+\S/
+/** Each line with its line break. */
+const LINES = /[^\n]*\n|[^\n]+/g
+
+export type ReadingSegment = PromptSegment | { kind: 'heading'; value: string }
+
+/** A prompt's text with its headings and {{blanks}} apart, so they can stand out. Put together again, it's the same text. */
+export function splitForReading(text: string): ReadingSegment[] {
+  const parts: ReadingSegment[] = []
+  let lineStarts = true
+  let heading = false
+  for (const part of splitByVariables(text)) {
+    if (part.kind === 'var') {
+      // A line that starts with a blank isn't a heading; one that has a blank in it stays what it is.
+      if (lineStarts) heading = false
+      lineStarts = false
+      parts.push(part)
+      continue
+    }
+    for (const line of part.value.match(LINES) ?? []) {
+      if (lineStarts) heading = HEADING.test(line)
+      lineStarts = line.endsWith('\n')
+      const kind = heading ? 'heading' : 'text'
+      const last = parts[parts.length - 1]
+      if (last?.kind === kind) last.value += line
+      else parts.push({ kind, value: line })
+    }
+  }
+  return parts
+}
+
 /* ---------------------------------------------------------------- card previews */
 
 export type ChecklistItem = { text: string; done: boolean }
@@ -130,9 +164,4 @@ export function getPreview(prompt: Pick<Prompt, 'images' | 'sampleOutput' | 'bod
 
   if (prompt.sampleOutput?.trim()) return parseSampleOutput(prompt.sampleOutput)
   return { kind: 'text', heading: null, text: prompt.body }
-}
-
-/** True when the card preview already shows the sample output (so the page shouldn't repeat it). */
-export function previewShowsSample(prompt: Pick<Prompt, 'images' | 'sampleOutput'>): boolean {
-  return prompt.images.length === 0 && Boolean(prompt.sampleOutput?.trim())
 }

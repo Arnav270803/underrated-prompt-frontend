@@ -29,18 +29,18 @@ export function CardStats({ stats, onOpen }: { stats: ItemStats; onOpen: () => v
   )
 }
 
-/** On an item's own page: the same two, spelled out, and whatever else it has (`more`). */
+/** On an item's own page: the same two, spelled out, and whatever else it has (`more`). On phones they share the width. */
 export function PageStats({ stats, more = [] }: { stats: ItemStats; more?: ReadonlyArray<{ label: string; value: number; icon: LucideIcon }> }) {
   const shown = [...METRICS.map(({ key, label, icon }) => ({ label, icon, value: stats[key] })), ...more]
   return (
-    <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted">
+    <dl className="flex divide-x divide-line max-sm:w-full">
       {shown.map(({ label, value, icon: Icon }) => (
-        <div key={label} title={`${label}: ${formatNumber(value)}`} className="flex items-center gap-1.5">
-          <dt className="order-last">{label}</dt>
-          <dd className="flex items-center gap-1.5 font-semibold tabular-nums text-fg-2">
-            <Icon className="size-4 text-muted" strokeWidth={2} aria-hidden />
-            {formatCompact(value)}
-          </dd>
+        <div key={label} title={`${label}: ${formatNumber(value)}`} className="flex flex-col max-sm:flex-1 max-sm:items-center sm:px-6 sm:first:pl-0 sm:last:pr-0">
+          <dt className="order-last mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-muted">
+            <Icon className="size-3.5" strokeWidth={2} aria-hidden />
+            {label}
+          </dt>
+          <dd className="text-[22px] font-semibold leading-tight tracking-[-0.015em] tabular-nums">{formatCompact(value)}</dd>
         </div>
       ))}
     </dl>

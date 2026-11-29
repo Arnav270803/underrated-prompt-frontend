@@ -1,16 +1,16 @@
-import { Camera, Check, ExternalLink, Eye, Link2, type LucideIcon, RotateCw, UserCheck } from 'lucide-react'
+import { Camera, Check, Eye, Link2, type LucideIcon, RotateCw, UserCheck } from 'lucide-react'
 import { type CSSProperties, type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
 import { LogoMark } from '@/components/brand/Logo'
 import { useToast } from '@/components/ui/Toast'
-import { BADGE_IDS, type BadgeId, type CreatorSummary, type MakesShare, MAX_BADGES } from '@/contract/creator'
+import { BADGE_IDS, type BadgeId, type CreatorSummary, MAX_BADGES } from '@/contract/creator'
 import type { CreatorProfile } from '@/lib/api/types'
 import { avatarMark } from '@/lib/avatar-mark'
 import { BADGES } from '@/lib/badges'
-import { TYPE_BY_ID } from '@/lib/catalog'
 import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
-import { formatCompact, formatMonth, formatNumber, hostname } from '@/lib/format'
+import { formatCompact, formatMonth, formatNumber } from '@/lib/format'
 import { Avatar, MarkPieces } from './Avatar'
+import { BadgeSign, Makes, ProfileLinks } from './bits'
 
 /**
  * A creator's pass: a card on an orange strap. The front says who they are and what they make; the back says how they
@@ -150,7 +150,7 @@ function Front({
       <p className="mt-1.5 text-center text-[13.5px] text-muted">Creator since {formatMonth(profile.joinedAt)}</p>
       <ProfileLinks links={profile.links} className="mt-3 justify-center" />
 
-      {makes.length > 0 && <Makes makes={makes} />}
+      {makes.length > 0 && <Makes makes={makes} centered className="mt-5" />}
       {badges.length > 0 ? <BadgeRow badges={badges} /> : onPhoto && <NoBadges />}
 
       <div className="mt-5 border-t border-line pt-4">
@@ -177,55 +177,6 @@ function Front({
   )
 }
 
-/** The profile's links, each by its site's name. */
-function ProfileLinks({ links, className }: { links: readonly string[]; className?: string }) {
-  if (!links.length) return null
-  return (
-    <ul className={cn('flex flex-wrap gap-x-4 gap-y-1', className)}>
-      {links.map((link) => (
-        <li key={link} className="max-w-full">
-          <a
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer nofollow ugc"
-            className="inline-flex max-w-full items-center gap-1 text-[13.5px] text-fg-2 underline-offset-2 transition-colors hover:text-fg hover:underline"
-          >
-            <span className="truncate">{hostname(link)}</span>
-            <ExternalLink className="size-3 shrink-0 text-muted" aria-hidden />
-          </a>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-/** Orange, paler with each step. What is left of a long list shares the last one. */
-const SHADES = ['bg-accent', 'bg-accent/65', 'bg-accent/40', 'bg-accent/20']
-const NAMED = SHADES.length - 1
-
-function Makes({ makes }: { makes: readonly MakesShare[] }) {
-  const named = makes.slice(0, NAMED).map(({ type, percent }) => ({ label: TYPE_BY_ID[type].label, percent }))
-  const rest = 100 - named.reduce((sum, share) => sum + share.percent, 0)
-  const shares = rest > 0 ? [...named, { label: 'More', percent: rest }] : named
-  return (
-    <div className="mt-5">
-      <div aria-hidden className="flex h-2 gap-[3px]">
-        {shares.map(({ label, percent }, i) => (
-          <span key={label} style={{ flexGrow: percent }} className={cn('min-w-1 basis-0 first:rounded-l-full last:rounded-r-full', SHADES[i])} />
-        ))}
-      </div>
-      <dl className="mt-2.5 flex flex-wrap justify-center text-[13.5px] leading-snug text-fg-2">
-        <dt className="mr-1.5 text-muted">Makes:</dt>
-        {shares.map(({ label, percent }) => (
-          <dd key={label} className="whitespace-nowrap tabular-nums after:px-1.5 after:text-muted after:content-['·'] last:after:hidden">
-            {label} {percent}%
-          </dd>
-        ))}
-      </dl>
-    </div>
-  )
-}
-
 function BigStat({ icon: Icon, label, value, className }: { icon: LucideIcon; label: string; value: number; className?: string }) {
   return (
     <div title={`${label}: ${formatNumber(value)}`} className={cn('flex flex-col px-2', className)}>
@@ -239,21 +190,6 @@ function BigStat({ icon: Icon, label, value, className }: { icon: LucideIcon; la
 }
 
 /* ---------------------------------------------------------------- badges */
-
-const SIGN_COLORS = { '--main': 'var(--color-accent)', '--second': 'var(--color-peach)' } as CSSProperties
-const QUIET_COLORS = { '--main': 'var(--color-line-3)', '--second': 'var(--color-muted)' } as CSSProperties
-const PRESSED_COLORS = { '--main': 'var(--color-line)', '--second': 'var(--color-line-2)' } as CSSProperties
-
-function BadgeSign({ badge, quiet, className }: { badge: BadgeId; quiet?: boolean; className?: string }) {
-  const { sign, diamond } = BADGES[badge]
-  return (
-    <span aria-hidden className={cn('grid shrink-0 place-items-center rounded-full border', quiet ? 'border-line-2' : 'border-accent/30 bg-accent/[0.06]', className)}>
-      <svg viewBox="4 4 32 32" className="size-[54%]" style={quiet ? QUIET_COLORS : SIGN_COLORS}>
-        <MarkPieces pieces={sign} turn={diamond ? 45 : 0} scale={diamond ? 0.9 : 1} />
-      </svg>
-    </span>
-  )
-}
 
 function BadgeRow({ badges }: { badges: readonly BadgeId[] }) {
   return (
@@ -331,6 +267,8 @@ function Back({ profile, earned, own }: { profile: CreatorProfile; earned: reado
     </div>
   )
 }
+
+const PRESSED_COLORS = { '--main': 'var(--color-line)', '--second': 'var(--color-line-2)' } as CSSProperties
 
 /** A creator's mark, pressed into the card. */
 function QuietMark({ handle, className }: { handle: string; className?: string }) {

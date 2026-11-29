@@ -85,7 +85,7 @@ export function BookmarkButton({ prompt, withLabel = false, disabled }: { prompt
       className={cn(
         'inline-flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none',
         withLabel
-          ? cn('h-10 gap-2 rounded-full border px-4 text-[14px] font-semibold', saved ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line-2 text-fg hover:bg-white/[0.04]')
+          ? cn('h-11 gap-2 rounded-full border px-4 text-[14px] font-semibold max-sm:flex-1 max-sm:px-2.5 sm:h-10', saved ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line-2 text-fg hover:bg-white/[0.04]')
           : cn('h-[30px] w-[26px] rounded-md', saved ? 'text-accent' : 'text-fg-2 hover:text-fg'),
       )}
     >
@@ -116,7 +116,7 @@ export function LikeButton({ prompt }: { prompt: Prompt }) {
       aria-pressed={liked}
       aria-label={liked ? 'Unlike' : 'Like'}
       className={cn(
-        'inline-flex h-10 items-center gap-2 rounded-full border px-4 text-[14px] font-semibold tabular-nums transition-colors',
+        'inline-flex h-11 items-center justify-center gap-2 rounded-full border px-4 text-[14px] font-semibold tabular-nums transition-colors max-sm:flex-1 max-sm:px-2.5 sm:h-10',
         liked ? 'border-[#f43f5e]/40 bg-[#f43f5e]/10 text-[#fb7185]' : 'border-line-2 text-fg hover:bg-white/[0.04]',
       )}
     >
