@@ -80,3 +80,7 @@ export function useAdminQueue(enabled: boolean) {
 export function useAdminReports(enabled: boolean) {
   return useQuery({ queryKey: qk.reports, queryFn: () => api.getReports(), enabled })
 }
+
+export function useAdminAvatars(enabled: boolean) {
+  return useQuery({ queryKey: qk.avatars, queryFn: () => api.getAvatars(), enabled })
+}

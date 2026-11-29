@@ -1,26 +1,32 @@
-import { CircleUser, Sparkles } from 'lucide-react'
+import { CircleUser, CloudOff, Sparkles, UserPen } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { ProfileHeader } from '@/components/profile/ProfileHeader'
+import { RemovePhotoButton } from '@/components/admin/moderation'
+import { CreatorPass, PassLayout, PassSkeleton } from '@/components/profile/CreatorPass'
 import { PromptGrid, PromptGridSkeleton } from '@/components/prompt/PromptCard'
 import { StatsToggle } from '@/components/prompt/stats'
-import { buttonClass } from '@/components/ui/Button'
+import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
-import { useCreator } from '@/lib/hooks/queries'
+import { ApiError } from '@/lib/api/types'
+import { useCreator, useIsAdmin, useMe } from '@/lib/hooks/queries'
 
 export default function CreatorPage() {
   const { handle = '' } = useParams()
-  const { data, isPending, isError } = useCreator(handle.toLowerCase())
+  const { data, isPending, error, refetch } = useCreator(handle.toLowerCase())
+  const { isAdmin } = useIsAdmin()
+  const me = useMe()
 
   if (isPending)
     return (
-      <div className="space-y-6 px-1 pt-2">
-        <Skeleton className="h-44 rounded-2xl" />
-        <PromptGridSkeleton count={5} />
+      <div className="px-1" aria-busy="true" aria-label="Loading profile">
+        <PassLayout pass={<PassSkeleton />}>
+          <Skeleton className="mb-4 h-8 w-32" />
+          <PromptGridSkeleton count={6} narrow />
+        </PassLayout>
       </div>
     )
 
-  if (isError || !data)
-    return (
+  if (!data)
+    return error instanceof ApiError && error.status === 404 ? (
       <EmptyState
         icon={CircleUser}
         title={`@${handle} isn't here`}
@@ -30,27 +36,67 @@ export default function CreatorPage() {
           </Link>
         }
       >
-        This creator doesn&apos;t exist, or changed their handle.
+        This creator doesn&apos;t exist, changed their handle, or has no approved prompts yet.
+      </EmptyState>
+    ) : (
+      <EmptyState
+        icon={CloudOff}
+        title="Couldn't load this profile"
+        action={
+          <Button variant="secondary" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        }
+      >
+        Check your connection and try again.
       </EmptyState>
     )
 
+  // Your own page shows your new photo at once; everyone else's copy follows with the publisher.
+  const mine = me.data?.profile?.handle === data.profile.handle ? me.data.profile : null
+  const profile = mine ? { ...data.profile, avatarUrl: mine.avatarUrl } : data.profile
+  const admin = isAdmin && Boolean(profile.avatarUrl)
   return (
-    <Page className="space-y-8 px-1 pt-2">
-      <title>{`${data.profile.displayName} (@${data.profile.handle}) · Underrated Prompts`}</title>
-      <ProfileHeader profile={data.profile} totals={data.totals} />
-      <section aria-label="Prompts by this creator">
-        <div className="mb-4 flex items-center justify-between gap-3 px-1">
-          <h2 className="text-[18px] font-semibold">Prompts</h2>
-          {data.prompts.length > 0 && <StatsToggle />}
-        </div>
-        {data.prompts.length ? (
-          <PromptGrid prompts={data.prompts} />
-        ) : (
-          <EmptyState icon={Sparkles} title="No prompts yet" className="py-12">
-            Their first prompt will show up here.
-          </EmptyState>
-        )}
-      </section>
+    <Page className="px-1">
+      <title>{`${profile.displayName} (@${profile.handle}) · Underrated Prompts`}</title>
+      {profile.bio && <meta name="description" content={profile.bio} />}
+      <PassLayout
+        pass={
+          <CreatorPass
+            key={profile.handle}
+            profile={profile}
+            summary={data}
+            tools={
+              (mine || admin) && (
+                <>
+                  {mine && (
+                    <Link to="/profile" className={buttonClass('outline', 'sm')}>
+                      <UserPen className="size-4" aria-hidden /> Your profile
+                    </Link>
+                  )}
+                  {admin && <RemovePhotoButton handle={profile.handle} />}
+                </>
+              )
+            }
+          />
+        }
+      >
+        <section aria-labelledby="creator-prompts">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 id="creator-prompts" className="text-[26px] font-semibold tracking-[-0.02em]">
+              Prompts
+            </h2>
+            {data.prompts.length > 0 && <StatsToggle />}
+          </div>
+          {data.prompts.length ? (
+            <PromptGrid prompts={data.prompts} narrow />
+          ) : (
+            <EmptyState icon={Sparkles} title="No prompts yet" className="py-12">
+              Their first prompt will show up here.
+            </EmptyState>
+          )}
+        </section>
+      </PassLayout>
     </Page>
   )
 }

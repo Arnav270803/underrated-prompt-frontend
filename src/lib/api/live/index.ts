@@ -3,6 +3,8 @@
  * Same methods as the demo (../mock/server.ts), so the pages don't know which one they use.
  */
 import {
+  type AvatarSlotResponse,
+  type AvatarsResponse,
   type Card,
   type CreatorFile,
   FILE_PATHS,
@@ -20,6 +22,8 @@ import {
 } from '@/contract'
 import {
   ApiError,
+  type AvatarImage,
+  type AvatarItem,
   type CreatorPage,
   type CreatorProfile,
   type FeedPage,
@@ -38,6 +42,7 @@ import {
   type TrendWindow,
   type TypeFilter,
 } from '../types'
+import { freshestTotals, summarize } from '../../creator'
 import type { Events } from '../../event-log'
 import { beacon, call, forgetFiles, readFile } from './http'
 import { addPending, loadStats, statsFor } from './stats'
@@ -243,14 +248,14 @@ export const liveApi = {
     const [file] = await Promise.all([readFile<CreatorFile>(FILE_PATHS.creator(handle.toLowerCase())), loadStats()])
     if (!file) throw notFound('creator')
     const prompts = file.prompts.map(toPrompt)
+    const cards = summarize(prompts)
     return {
       profile: file.profile,
       prompts,
-      totals: {
-        prompts: prompts.length,
-        likes: prompts.reduce((sum, p) => sum + p.stats.likes, 0),
-        copies: prompts.reduce((sum, p) => sum + p.stats.copies, 0),
-      },
+      // (A file from before passes existed has none of these.)
+      totals: freshestTotals(file.totals ?? cards.totals, cards.totals),
+      makes: file.makes ?? cards.makes,
+      badges: file.badges ?? cards.badges,
     }
   },
 
@@ -264,6 +269,22 @@ export const liveApi = {
   createProfile: (input: ProfileInput) => call<CreatorProfile>('POST', '/me', { auth: true, body: input }),
 
   updateProfile: (input: ProfileInput) => call<CreatorProfile>('PATCH', '/me', { auth: true, body: input }),
+
+  /** POST /api/me/avatar (a signed form), the file straight to storage, PUT /api/me/avatar (checked and put to use). */
+  async setAvatar({ blob, contentType }: AvatarImage): Promise<CreatorProfile> {
+    const body = { contentType }
+    const slot = await call<AvatarSlotResponse>('POST', '/me/avatar', { auth: true, body })
+    await postFile(slot.upload, blob)
+    const profile = await call<CreatorProfile>('PUT', '/me/avatar', { auth: true, body })
+    forgetFiles()
+    return profile
+  },
+
+  async removeAvatar(): Promise<CreatorProfile> {
+    const profile = await call<CreatorProfile>('DELETE', '/me/avatar', { auth: true })
+    forgetFiles()
+    return profile
+  },
 
   async submitPrompt(draft: PromptDraft): Promise<Submission> {
     const body = await toRequest(draft)
@@ -317,6 +338,15 @@ export const liveApi = {
 
   async resolveReport(id: string, action: 'dismiss' | 'actioned'): Promise<void> {
     await call('POST', `/admin/reports/${id}/resolve`, { auth: true, body: { action } })
+  },
+
+  async getAvatars(): Promise<AvatarItem[]> {
+    return (await call<AvatarsResponse>('GET', '/admin/avatars', { auth: true })).items
+  },
+
+  async takeDownAvatar(handle: string): Promise<void> {
+    await call('POST', `/admin/users/${encodeURIComponent(handle)}/remove-avatar`, { auth: true })
+    forgetFiles()
   },
 
   async setBan(handle: string, banned: boolean, reason = ''): Promise<void> {

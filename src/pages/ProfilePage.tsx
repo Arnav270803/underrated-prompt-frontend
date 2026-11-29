@@ -1,43 +1,36 @@
-import { Inbox, LogOut, Pencil, Plus, ShieldCheck, Trash } from 'lucide-react'
+import { ArrowLeft, ExternalLink, EyeOff, LogOut, Pencil, Plus, ShieldCheck, Sparkles, Trash, UserPen } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
 import { ProfileForm } from '@/components/auth/ProfileForm'
 import { SignInPanel } from '@/components/auth/SignInPanel'
-import { ProfileHeader } from '@/components/profile/ProfileHeader'
+import { AvatarDialog } from '@/components/profile/AvatarDialog'
+import { CreatorPass, PassLayout, PassSkeleton } from '@/components/profile/CreatorPass'
 import { MiniThumb, StatusBadge } from '@/components/prompt/bits'
-import { PromptGrid } from '@/components/prompt/PromptCard'
+import { NARROW_GRID, PromptCard, PromptGridSkeleton } from '@/components/prompt/PromptCard'
 import { StatsToggle } from '@/components/prompt/stats'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
-import type { Submission } from '@/lib/api/types'
-import { cn } from '@/lib/cn'
+import type { CreatorProfile, Submission } from '@/lib/api/types'
+import { summarize } from '@/lib/creator'
 import { timeAgo } from '@/lib/format'
 import { useDeleteSubmission } from '@/lib/hooks/mutations'
 import { useMe, useMySubmissions } from '@/lib/hooks/queries'
-import { promptPath } from '@/lib/prompt-utils'
-
-type Tab = 'submissions' | 'published' | 'edit'
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'submissions', label: 'Submissions' },
-  { id: 'published', label: 'Published' },
-  { id: 'edit', label: 'Edit profile' },
-]
 
 export default function ProfilePage() {
-  const { session, signOut } = useAuth()
+  const { session } = useAuth()
   const me = useMe()
-  const submissions = useMySubmissions()
-  const [params, setParams] = useSearchParams()
-  const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'submissions') as Tab
 
   if (!session) return <SignInPanel />
 
   if (me.isPending)
     return (
-      <div className="space-y-4 px-1 pt-2">
-        <Skeleton className="h-44 rounded-2xl" />
-        <Skeleton className="h-64 rounded-2xl" />
+      <div className="px-1" aria-busy="true" aria-label="Loading your profile">
+        <PassLayout pass={<PassSkeleton />}>
+          <Skeleton className="mb-4 h-8 w-32" />
+          <PromptGridSkeleton count={3} narrow />
+        </PassLayout>
       </div>
     )
 
@@ -46,163 +39,222 @@ export default function ProfilePage() {
       <Page className="mx-auto max-w-xl px-1 py-6">
         <title>Create your profile · Underrated Prompts</title>
         <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Set up your profile</h1>
-        <p className="mt-2 text-[15px] text-muted">This is how people will see you next to your prompts.</p>
+        <p className="mt-2 text-[15px] text-muted">This is how people will see you next to your prompts. You can add a photo after.</p>
         <div className="mt-8 rounded-2xl border border-line bg-card p-6">
           <ProfileForm />
         </div>
       </Page>
     )
 
-  const profile = me.data.profile
-  const list = submissions.data ?? []
-  const published = list.filter((s) => s.status === 'published')
-  const totals = {
-    prompts: published.length,
-    likes: published.reduce((sum, p) => sum + p.stats.likes, 0),
-    copies: published.reduce((sum, p) => sum + p.stats.copies, 0),
-  }
+  return <OwnProfile profile={me.data.profile} isAdmin={me.data.isAdmin === true} />
+}
 
+/** Your pass, as everyone sees it, and everything you've shared, with what only you see. */
+function OwnProfile({ profile, isAdmin }: { profile: CreatorProfile; isAdmin: boolean }) {
+  const { signOut } = useAuth()
+  const submissions = useMySubmissions()
+  const [params, setParams] = useSearchParams()
+  const [choosingPhoto, setChoosingPhoto] = useState(false)
+  const editing = params.get('tab') === 'edit'
+  const list = submissions.data
+  // The same rules as on the public pass, over your approved prompts as the server has them right now.
+  const published = useMemo(() => (list ?? []).filter((s) => s.status === 'published'), [list])
+  const summary = useMemo(() => summarize(published), [published])
+
+  const doneEditing = () => setParams({}, { replace: true })
   return (
-    <Page className="space-y-6 px-1 pt-2">
+    <Page className="px-1">
       <title>Your profile · Underrated Prompts</title>
-      <ProfileHeader
-        profile={profile}
-        totals={totals}
-        actions={
-          <>
-            {me.data.isAdmin && (
-              <Link to="/admin" className={buttonClass('outline', 'sm')}>
-                <ShieldCheck className="size-4" aria-hidden /> Review queue
-              </Link>
-            )}
-            <Link to={`/u/${profile.handle}`} className={buttonClass('outline', 'sm')}>
-              Public page
-            </Link>
-            <Button variant="ghost" size="sm" onClick={signOut}>
-              <LogOut className="size-4" aria-hidden /> Sign out
-            </Button>
-          </>
-        }
-      />
-
-      <div role="tablist" aria-label="Profile sections" className="flex gap-1 border-b border-line px-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={t.id === tab}
-            onClick={() => setParams(t.id === 'submissions' ? {} : { tab: t.id }, { replace: true })}
-            className={cn(
-              '-mb-px border-b-2 px-3 pb-3 pt-1 text-[14px] font-semibold transition-colors',
-              t.id === tab ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg',
-            )}
-          >
-            {t.label}
-            {t.id === 'submissions' && list.length > 0 && <span className="ml-1.5 text-muted">{list.length}</span>}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'submissions' &&
-        (submissions.isPending ? (
-          <Skeleton className="h-40 rounded-2xl" />
-        ) : list.length ? (
-          <SubmissionList submissions={list} />
-        ) : (
-          <EmptyState
-            icon={Inbox}
-            title="You haven't shared anything yet"
-            action={
-              <Link to="/share" className={buttonClass('primary')}>
-                <Plus className="size-4" aria-hidden /> Share a prompt
-              </Link>
+      <PassLayout
+        pass={
+          <CreatorPass
+            profile={profile}
+            summary={summary}
+            onPhoto={() => setChoosingPhoto(true)}
+            tools={
+              <>
+                {!editing && (
+                  <Link to="/profile?tab=edit" className={buttonClass('secondary', 'sm')}>
+                    <UserPen className="size-4" aria-hidden /> Edit profile
+                  </Link>
+                )}
+                {published.length > 0 && (
+                  <Link to={`/u/${profile.handle}`} className={buttonClass('outline', 'sm')}>
+                    <ExternalLink className="size-4" aria-hidden /> Public page
+                  </Link>
+                )}
+                {isAdmin && (
+                  <Link to="/admin" className={buttonClass('outline', 'sm')}>
+                    <ShieldCheck className="size-4" aria-hidden /> Review queue
+                  </Link>
+                )}
+                <Button variant="ghost" size="sm" onClick={signOut}>
+                  <LogOut className="size-4" aria-hidden /> Sign out
+                </Button>
+              </>
             }
-          >
-            Every prompt is reviewed before it goes live. You&apos;ll see its status here.
-          </EmptyState>
-        ))}
-
-      {tab === 'published' &&
-        (published.length ? (
-          <>
-            <div className="flex justify-end px-1">
-              <StatsToggle />
+          />
+        }
+      >
+        {editing ? (
+          <section aria-labelledby="edit-profile" className="max-w-xl">
+            <button type="button" onClick={doneEditing} className="mb-3 inline-flex items-center gap-2 rounded-lg py-1 text-[14px] font-medium text-muted transition-colors hover:text-fg">
+              <ArrowLeft className="size-4" aria-hidden /> Your prompts
+            </button>
+            <h2 id="edit-profile" className="text-[26px] font-semibold tracking-[-0.02em]">
+              Edit profile
+            </h2>
+            <div className="mt-4 rounded-2xl border border-line bg-card p-5 sm:p-6">
+              <ProfileForm existing={profile} onDone={doneEditing} />
             </div>
-            <PromptGrid prompts={published} />
-          </>
+          </section>
+        ) : !list ? (
+          submissions.isError ? (
+            <EmptyState
+              icon={EyeOff}
+              title="Couldn't load your prompts"
+              action={
+                <Button variant="secondary" onClick={() => void submissions.refetch()}>
+                  Try again
+                </Button>
+              }
+            >
+              Check your connection and try again.
+            </EmptyState>
+          ) : (
+            <>
+              <Skeleton className="mb-4 h-8 w-32" />
+              <PromptGridSkeleton count={3} narrow />
+            </>
+          )
         ) : (
-          <EmptyState icon={Inbox} title="Nothing published yet">
-            Once a prompt is approved, it shows up here and on your public page.
-          </EmptyState>
-        ))}
-
-      {tab === 'edit' && (
-        <div className="max-w-xl rounded-2xl border border-line bg-card p-6">
-          <ProfileForm existing={profile} onDone={() => setParams({}, { replace: true })} />
-        </div>
-      )}
+          <OwnPrompts submissions={list} published={published} />
+        )}
+      </PassLayout>
+      <AvatarDialog open={choosingPhoto} onClose={() => setChoosingPhoto(false)} profile={profile} />
     </Page>
   )
 }
 
-function SubmissionList({ submissions }: { submissions: Submission[] }) {
-  const remove = useDeleteSubmission()
-  const toast = useToast()
+function OwnPrompts({ submissions, published }: { submissions: Submission[]; published: Submission[] }) {
+  const hidden = submissions.filter((s) => s.status !== 'published')
+  if (!submissions.length)
+    return (
+      <EmptyState
+        icon={Sparkles}
+        title="You haven't shared anything yet"
+        action={
+          <Link to="/share" className={buttonClass('primary')}>
+            <Plus className="size-4" aria-hidden /> Share a prompt
+          </Link>
+        }
+      >
+        Every prompt is reviewed before it goes live. Until then it shows here, for you alone.
+      </EmptyState>
+    )
 
   return (
-    <ul className="space-y-3">
-      {submissions.map((s) => (
-        <li key={s.id} className="flex gap-4 rounded-2xl border border-line bg-card p-3 sm:p-4">
-          <MiniThumb prompt={s} className="w-[96px] sm:w-[132px]" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={s.status} />
-              <span className="text-[12.5px] text-muted">Updated {timeAgo(s.updatedAt)}</span>
-            </div>
-            <p className="mt-1.5 truncate text-[15px] font-semibold">{s.title}</p>
-            <p className="truncate text-[13.5px] text-muted">{s.whatItDoes}</p>
-            {s.status === 'rejected' &&
-              (s.rejectReason ? (
-                <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger-2">Reason: {s.rejectReason}</p>
-              ) : (
-                <p className="mt-2 text-[13px] text-muted">It wasn&apos;t approved. You can edit it and send it again.</p>
-              ))}
-            {s.status === 'removed' && s.removedReason && (
-              <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger-2">Removed: {s.removedReason}</p>
-            )}
-            {s.status === 'pending' && (
-              <p className="mt-2 text-[13px] text-muted">Only you can see it until it&apos;s approved. Most reviews happen within a day.</p>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {s.status === 'published' && (
-                <Link to={promptPath(s)} className={buttonClass('secondary', 'sm')}>
-                  View
-                </Link>
-              )}
-              {(s.status === 'rejected' || s.status === 'pending') && (
-                <Link to={`/share/${s.id}`} className={buttonClass('secondary', 'sm')}>
-                  <Pencil className="size-3.5" aria-hidden /> {s.status === 'rejected' ? 'Edit & resubmit' : 'Edit'}
-                </Link>
-              )}
-              {s.status !== 'removed' && (
-              <Button
-                variant="ghost"
-                size="sm"
-                loading={remove.isPending && remove.variables === s.id}
-                onClick={() => {
-                  const verb = s.status === 'published' ? 'Delete' : 'Withdraw'
-                  if (!window.confirm(`${verb} “${s.title}”? This can't be undone.`)) return
-                  remove.mutate(s.id, { onSuccess: () => toast({ title: `${verb === 'Delete' ? 'Deleted' : 'Withdrawn'}`, tone: 'info' }) })
-                }}
-              >
-                <Trash className="size-3.5" aria-hidden /> {s.status === 'published' ? 'Delete' : 'Withdraw'}
-              </Button>
-              )}
-            </div>
+    <div className="space-y-9">
+      {hidden.length > 0 && (
+        <section aria-labelledby="own-hidden">
+          <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 id="own-hidden" className="text-[18px] font-semibold tracking-[-0.01em]">
+              Not on the site
+            </h2>
+            <p className="inline-flex items-center gap-1.5 text-[13px] text-muted">
+              <EyeOff className="size-3.5" aria-hidden /> Only you see these
+            </p>
           </div>
-        </li>
-      ))}
-    </ul>
+          <ul className="space-y-3">
+            {hidden.map((s) => (
+              <HiddenRow key={s.id} submission={s} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="own-prompts">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 id="own-prompts" className="text-[26px] font-semibold tracking-[-0.02em]">
+            Prompts
+          </h2>
+          {published.length > 0 && <StatsToggle />}
+        </div>
+        {published.length ? (
+          <ul className={NARROW_GRID}>
+            {published.map((s, i) => (
+              <li key={s.id}>
+                <PromptCard prompt={s} index={i} />
+                <div className="mt-1 flex justify-end">
+                  <RemoveButton submission={s} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-2xl border border-dashed border-line-2 px-5 py-8 text-center text-[14px] leading-relaxed text-muted">
+            Nothing approved yet. Approved prompts show here, on your public page and on your pass.
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** A prompt that is waiting, wasn't approved, or was taken down: its state, and what you can do about it. */
+function HiddenRow({ submission: s }: { submission: Submission }) {
+  return (
+    <li className="flex gap-4 rounded-2xl border border-line bg-card p-3 sm:p-4">
+      <MiniThumb prompt={s} className="w-[84px] self-start sm:w-[120px]" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={s.status} />
+          <span className="text-[12.5px] text-muted">Updated {timeAgo(s.updatedAt)}</span>
+        </div>
+        <p className="mt-1.5 truncate text-[15px] font-semibold">{s.title}</p>
+        <p className="truncate text-[13.5px] text-muted">{s.whatItDoes}</p>
+        {s.status === 'rejected' &&
+          (s.rejectReason ? (
+            <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger-2">Reason: {s.rejectReason}</p>
+          ) : (
+            <p className="mt-2 text-[13px] text-muted">It wasn&apos;t approved. You can edit it and send it again.</p>
+          ))}
+        {s.status === 'removed' && s.removedReason && (
+          <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger-2">Removed: {s.removedReason}</p>
+        )}
+        {s.status === 'pending' && <p className="mt-2 text-[13px] text-muted">Most reviews happen within a day.</p>}
+        {s.status !== 'removed' && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link to={`/share/${s.id}`} className={buttonClass('secondary', 'sm')}>
+              <Pencil className="size-3.5" aria-hidden /> {s.status === 'rejected' ? 'Edit & resubmit' : 'Edit'}
+            </Link>
+            <RemoveButton submission={s} />
+          </div>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function RemoveButton({ submission: s }: { submission: Submission }) {
+  const remove = useDeleteSubmission()
+  const toast = useToast()
+  const verb = s.status === 'published' ? 'Delete' : 'Withdraw'
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      loading={remove.isPending}
+      aria-label={`${verb} “${s.title}”`}
+      onClick={() => {
+        if (!window.confirm(`${verb} “${s.title}”? This can't be undone.`)) return
+        remove.mutate(s.id, {
+          onSuccess: () => toast({ title: verb === 'Delete' ? 'Deleted' : 'Withdrawn', tone: 'info' }),
+          onError: (error) => toast({ title: "Couldn't do that", description: error.message, tone: 'error' }),
+        })
+      }}
+    >
+      <Trash className="size-3.5" aria-hidden /> {verb}
+    </Button>
   )
 }

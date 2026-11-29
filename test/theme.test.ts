@@ -145,6 +145,7 @@ const OWN_COLORS = new Set([
   'src/lib/highlight.ts',
   'src/lib/taste-art.ts',
   'src/lib/taste-card.ts',
+  'src/lib/avatar-mark.ts',
 ])
 
 describe('components', () => {

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { useAuth } from '@/auth/AuthProvider'
 import { ERROR_CODES } from '@/contract/errors'
 import { api } from '../api'
-import { ApiError, type MeResult, type ProfileInput, type Prompt, type PromptDraft, type PromptStats } from '../api/types'
+import { ApiError, type AvatarImage, type MeResult, type ProfileInput, type Prompt, type PromptDraft, type PromptStats } from '../api/types'
 import { recordUsed } from '../metrics'
 import { ensurePresence } from '../presence'
 import { getVisitorId } from '../visitor'
@@ -106,6 +106,35 @@ export function useSaveProfile(mode: 'create' | 'update') {
   })
 }
 
+/** Your picture: a new one, or (null) none. You see it at once; everyone else once the publisher has run. */
+export function useSetAvatar() {
+  const queryClient = useQueryClient()
+  const { session } = useAuth()
+  return useMutation({
+    mutationFn: (image: AvatarImage | null) => (image ? api.setAvatar(image) : api.removeAvatar()),
+    onSuccess: (profile) => {
+      queryClient.setQueryData<MeResult>(qk.me(session?.userId), (prev) => ({ ...prev, profile }))
+      // (Nothing to wait for: the public files follow on their own.)
+      void queryClient.invalidateQueries({ queryKey: qk.avatars })
+      void refreshPublicDataAfterPublish(queryClient)
+    },
+  })
+}
+
+/** Admin: takes a creator's picture down. (It may be the admin's own.) */
+export function useTakeDownAvatar() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (handle: string) => api.takeDownAvatar(handle),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: qk.avatars }),
+        queryClient.invalidateQueries({ queryKey: ['me'] }),
+        refreshPublicDataAfterPublish(queryClient),
+      ]),
+  })
+}
+
 export function useSubmitPrompt(editingId?: string) {
   const queryClient = useQueryClient()
   const { session } = useAuth()
@@ -181,6 +210,7 @@ export function useSetBan() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.queue }),
         queryClient.invalidateQueries({ queryKey: qk.reports }),
+        queryClient.invalidateQueries({ queryKey: qk.avatars }),
       ]),
   })
 }

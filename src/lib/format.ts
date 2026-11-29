@@ -2,6 +2,8 @@ const full = new Intl.NumberFormat('en-US')
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+/** (UTC, so the month is the same for everyone.) */
+const monthFormat = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 /** 41928 → "41,928" */
 export function formatNumber(value: number): string {
@@ -33,6 +35,11 @@ export function timeAgo(iso: string, now = Date.now()): string {
 
 export function formatDate(iso: string): string {
   return dateFormat.format(new Date(iso))
+}
+
+/** "Nov 2026" */
+export function formatMonth(iso: string): string {
+  return monthFormat.format(new Date(iso))
 }
 
 export function formatBytes(bytes: number): string {

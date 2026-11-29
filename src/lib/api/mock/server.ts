@@ -6,6 +6,8 @@
  */
 import {
   ApiError,
+  type AvatarImage,
+  type AvatarItem,
   type CreatorPage,
   type CreatorProfile,
   type FeedPage,
@@ -25,7 +27,9 @@ import {
   type TypeFilter,
 } from '../types'
 import { LIMITS } from '../../catalog'
+import { summarize } from '../../creator'
 import type { Events } from '../../event-log'
+import { blobToDataUrl } from '../../image'
 import { extractVariables, makeId, normalizeForDuplicateCheck, slugify } from '../../prompt-utils'
 import { readJSON, writeJSON } from '../../storage'
 import { SEED_CREATORS, SEED_PROMPTS } from './seed'
@@ -78,6 +82,7 @@ interface StoredSubmission extends Submission {
 }
 interface StoredProfile extends CreatorProfile {
   ownerId: string
+  avatarAt?: string
 }
 
 const loadSubmissions = () => readJSON<StoredSubmission[]>(KEYS.submissions, [])
@@ -116,6 +121,7 @@ function allPublished(): Prompt[] {
     .map(toPublicPrompt)
   return [...SEED_PROMPTS, ...fromUsers].map((p) => ({
     ...p,
+    author: { ...p.author, avatarUrl: avatarOf(p.author.handle) },
     stats: {
       likes: p.stats.likes + (likes.has(p.id) ? 1 : 0),
       copies: p.stats.copies + (copies.has(p.id) ? 1 : 0),
@@ -218,6 +224,20 @@ function findProfile(handle: string): CreatorProfile | undefined {
 function myProfile(current: Session): StoredProfile | undefined {
   return loadProfiles().find((p) => p.ownerId === current.userId)
 }
+
+/** Gives a profile a picture, or takes it away (the author of its prompts shows it too). */
+function changeAvatar(match: (profile: StoredProfile) => boolean, avatarUrl: string | null): StoredProfile {
+  const profiles = loadProfiles()
+  const profile = profiles.find(match)
+  if (!profile) throw new ApiError('Create your profile first.', 404)
+  profile.avatarUrl = avatarUrl
+  profile.avatarAt = nowIso()
+  if (!saveProfiles(profiles)) throw new ApiError("This browser's demo storage is full. Delete a test submission and try again.", 507)
+  return profile
+}
+
+/** The picture of someone who signed in here, or none. */
+const avatarOf = (handle: string) => loadProfiles().find((p) => p.handle === handle)?.avatarUrl ?? undefined
 
 function handleTaken(handle: string, exceptOwner?: string): boolean {
   const h = handle.toLowerCase()
@@ -388,15 +408,7 @@ export const mockApi = {
       allPublished().filter((p) => p.author.handle === profile.handle),
       'new',
     )
-    return {
-      profile,
-      prompts,
-      totals: {
-        prompts: prompts.length,
-        likes: prompts.reduce((sum, p) => sum + p.stats.likes, 0),
-        copies: prompts.reduce((sum, p) => sum + p.stats.copies, 0),
-      },
-    }
+    return { profile, prompts, ...summarize(prompts) }
   },
 
   /* ---- signed-in creator ---- */
@@ -445,6 +457,20 @@ export const mockApi = {
     )
     saveSubmissions(submissions)
     return stripOwner(updated)
+  },
+
+  /** PUT /api/me/avatar (the upload before it has nowhere to go here). */
+  async setAvatar({ blob }: AvatarImage): Promise<CreatorProfile> {
+    const current = requireSession()
+    await wait(400, 800)
+    return stripOwner(changeAvatar((p) => p.ownerId === current.userId, await blobToDataUrl(blob)))
+  },
+
+  /** DELETE /api/me/avatar */
+  async removeAvatar(): Promise<CreatorProfile> {
+    const current = requireSession()
+    await wait(150, 300)
+    return stripOwner(changeAvatar((p) => p.ownerId === current.userId, null))
   },
 
   /** POST /api/prompts */
@@ -623,6 +649,26 @@ export const mockApi = {
       KEYS.reports,
       reports.filter((r, i) => (r.id ?? String(i)) !== id),
     )
+  },
+
+  /** GET /api/admin/avatars */
+  async getAvatars(): Promise<AvatarItem[]> {
+    requireAdmin()
+    await wait(100, 220)
+    const bans = readSet(KEYS.bans)
+    return loadProfiles()
+      .flatMap(({ handle, displayName, avatarUrl, avatarAt, joinedAt }) =>
+        avatarUrl ? [{ handle, displayName, avatarUrl, changedAt: avatarAt ?? joinedAt, banned: bans.has(handle) }] : [],
+      )
+      .sort((a, b) => Date.parse(b.changedAt) - Date.parse(a.changedAt))
+  },
+
+  /** POST /api/admin/users/:handle/remove-avatar */
+  async takeDownAvatar(handle: string): Promise<void> {
+    requireAdmin()
+    await wait(100, 220)
+    if (!avatarOf(handle)) throw new ApiError('That creator has no picture.', 409)
+    changeAvatar((p) => p.handle === handle, null)
   },
 
   /** POST /api/admin/users/:handle/ban · /unban (the demo only remembers it). */

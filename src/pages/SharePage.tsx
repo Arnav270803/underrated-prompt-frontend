@@ -89,7 +89,7 @@ function EditLoader({ id, profile }: { id: string; profile: CreatorProfile }) {
         <p className="text-[16px] font-semibold">This submission can&apos;t be edited</p>
         <p className="mt-2 text-[14px] text-muted">Published prompts are locked. You can withdraw it and share a new version.</p>
         <Link to="/profile" className={buttonClass('secondary', 'md', 'mt-6')}>
-          Back to your submissions
+          Back to your profile
         </Link>
       </div>
     )
@@ -174,14 +174,14 @@ function ShareForm({ profile, editing }: { profile: CreatorProfile; editing?: Su
         </span>
         <h1 className="mt-6 text-[26px] font-semibold tracking-[-0.02em]">{editing ? 'Sent back for review' : 'Submitted for review'}</h1>
         <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-muted">
-          Every prompt is checked by a person before it goes live. You can follow it under Profile → Submissions.
+          Every prompt is checked by a person before it goes live. You can follow it on your profile, where only you see it.
         </p>
         <div className="mx-auto mt-8 w-[277px] text-left">
           <PromptCard prompt={{ ...done }} inert />
         </div>
         <div className="mt-8 flex flex-wrap justify-center gap-2">
           <Link to="/profile" className={buttonClass('primary')}>
-            View my submissions
+            View it on my profile
           </Link>
           {!editing && (
             <Button

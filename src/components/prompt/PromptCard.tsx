@@ -118,9 +118,13 @@ export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCar
   )
 }
 
-export function PromptGrid({ prompts, ranked = false, className }: { prompts: Prompt[]; ranked?: boolean; className?: string }) {
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-[11px] gap-y-[15px]'
+/** Beside something else (a creator's pass): a little less for each card. */
+export const NARROW_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(226px,1fr))] gap-x-[11px] gap-y-[15px]'
+
+export function PromptGrid({ prompts, ranked = false, narrow = false }: { prompts: Prompt[]; ranked?: boolean; narrow?: boolean }) {
   return (
-    <div className={cn('grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-[11px] gap-y-[15px]', className)}>
+    <div className={narrow ? NARROW_GRID : GRID}>
       {prompts.map((prompt, i) => (
         <PromptCard key={prompt.id} prompt={prompt} index={i} rank={ranked ? i + 1 : undefined} />
       ))}
@@ -128,10 +132,10 @@ export function PromptGrid({ prompts, ranked = false, className }: { prompts: Pr
   )
 }
 
-export function PromptGridSkeleton({ count = 10 }: { count?: number }) {
+export function PromptGridSkeleton({ count = 10, narrow = false }: { count?: number; narrow?: boolean }) {
   const { shown: statsShown } = useShowStats()
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-[11px] gap-y-[15px]" aria-hidden>
+    <div className={narrow ? NARROW_GRID : GRID} aria-hidden>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="overflow-hidden rounded-[10px] border border-line bg-card">
           <div className="aspect-[11/8] animate-pulse bg-white/[0.04]" />

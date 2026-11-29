@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, Copy, Flag, Lightbulb, Link2, Play, SearchX, S
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { RemovePromptButton } from '@/components/admin/moderation'
+import { Avatar } from '@/components/profile/Avatar'
 import { BookmarkButton, CopyPromptButton, LikeButton } from '@/components/prompt/actions'
 import { HighlightedPrompt, ToolChip, TypeBadge } from '@/components/prompt/bits'
 import { PromptGrid } from '@/components/prompt/PromptCard'
@@ -10,7 +11,7 @@ import { PageStats, StatsToggle } from '@/components/prompt/stats'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { inputClass } from '@/components/ui/Field'
-import { Avatar, EmptyState, Page, Skeleton } from '@/components/ui/misc'
+import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
 import type { Prompt } from '@/lib/api/types'
 import { OPEN_IN, REPORT_REASONS } from '@/lib/catalog'
@@ -91,7 +92,7 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
             <Link to={`/u/${prompt.author.handle}`} className="group flex items-center gap-3">
-              <Avatar handle={prompt.author.handle} name={prompt.author.displayName} size={40} />
+              <Avatar handle={prompt.author.handle} src={prompt.author.avatarUrl} size={40} />
               <span>
                 <span className="block text-[14.5px] font-semibold text-fg group-hover:underline">{prompt.author.displayName}</span>
                 <span className="block text-[13px] text-muted">

@@ -1,12 +1,12 @@
-/** Admin controls used on the review page and the prompt page: remove a prompt, ban or unban a creator. */
-import { Ban, Trash2, UserCheck } from 'lucide-react'
+/** Admin controls: remove a prompt, take down a creator's photo, ban or unban a creator. */
+import { Ban, ImageOff, Trash2, UserCheck } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { inputClass } from '@/components/ui/Field'
 import { useToast } from '@/components/ui/Toast'
 import { cn } from '@/lib/cn'
-import { useRemovePrompt, useSetBan } from '@/lib/hooks/mutations'
+import { useRemovePrompt, useSetBan, useTakeDownAvatar } from '@/lib/hooks/mutations'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Please try again.')
 
@@ -73,6 +73,60 @@ export function RemovePromptButton({
             </Button>
           </div>
         </form>
+      </Dialog>
+    </>
+  )
+}
+
+export function RemovePhotoButton({ handle }: { handle: string }) {
+  const [open, setOpen] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const takeDown = useTakeDownAvatar()
+  const toast = useToast()
+
+  return (
+    <>
+      <Button
+        variant="danger"
+        size="sm"
+        onClick={() => {
+          setProblem(null)
+          setOpen(true)
+        }}
+      >
+        <ImageOff className="size-4" aria-hidden /> Remove photo
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={`Remove @${handle}'s photo?`}
+        description="Their pass goes back to the generated mark, everywhere within a minute or two. They can choose another photo, unless you ban them."
+      >
+        {problem && (
+          <p role="alert" className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-[13.5px] text-danger-2">
+            {problem}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            loading={takeDown.isPending}
+            onClick={() =>
+              takeDown.mutate(handle, {
+                onSuccess: () => {
+                  setOpen(false)
+                  toast({ title: 'Photo removed', description: `@${handle} has their mark again within a minute or two.`, tone: 'info' })
+                },
+                onError: (error) => setProblem(errorText(error)),
+              })
+            }
+          >
+            Remove photo
+          </Button>
+        </div>
       </Dialog>
     </>
   )

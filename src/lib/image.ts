@@ -9,11 +9,11 @@ export interface CompressedImage {
   bytes: number
 }
 
-function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
+export function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality))
 }
 
-function blobToDataUrl(blob: Blob): Promise<string> {
+export function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))
@@ -22,25 +22,27 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   })
 }
 
+/** Opens an image file someone picked, the right way up. SVG is refused because it can carry scripts. */
+export async function openImage(file: File): Promise<ImageBitmap> {
+  if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) throw new Error('Use a JPG, PNG, WebP or AVIF image.')
+  if (file.size > MAX_INPUT_BYTES) throw new Error('That image is over 20 MB. Try a smaller one.')
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' })
+  } catch {
+    throw new Error("This browser couldn't read that image. Try a JPG or PNG.")
+  }
+}
+
 /**
  * Shrinks an image in the browser before upload: longest side ≤ maxSide, re-encoded as WebP
  * (JPEG where WebP encoding isn't supported). Re-encoding also strips EXIF metadata such as
- * GPS location. SVG is refused because it can carry scripts.
+ * GPS location.
  */
 export async function compressImage(
   file: File,
   { maxSide = 1600, quality = 0.82, maxBytes = 900_000 }: { maxSide?: number; quality?: number; maxBytes?: number } = {},
 ): Promise<CompressedImage> {
-  if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) throw new Error('Use a JPG, PNG, WebP or AVIF image.')
-  if (file.size > MAX_INPUT_BYTES) throw new Error('That image is over 20 MB. Try a smaller one.')
-
-  let bitmap: ImageBitmap
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  } catch {
-    throw new Error("This browser couldn't read that image. Try a JPG or PNG.")
-  }
-
+  const bitmap = await openImage(file)
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
   const width = Math.max(1, Math.round(bitmap.width * scale))
   const height = Math.max(1, Math.round(bitmap.height * scale))

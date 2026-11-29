@@ -1,3 +1,4 @@
+import type { CreatorSummary } from '../../contract/creator'
 import type { Events } from '../event-log'
 
 /**
@@ -50,6 +51,8 @@ export interface PromptStats {
 export interface AuthorRef {
   handle: string
   displayName: string
+  /** Their picture. Without one, the mark made from their handle is drawn. */
+  avatarUrl?: string | null
 }
 
 export interface Prompt {
@@ -105,12 +108,29 @@ export interface CreatorProfile {
   bio: string
   links: string[]
   joinedAt: string
+  /** Their picture. In your own profile it may be a short-lived private link, until the site has it. */
+  avatarUrl?: string | null
 }
 
-export interface CreatorPage {
+/** A creator's pass (totals, what they make, badges) and their approved prompts. */
+export interface CreatorPage extends CreatorSummary {
   profile: CreatorProfile
   prompts: Prompt[]
-  totals: { prompts: number; likes: number; copies: number }
+}
+
+/** A picture ready to upload: square, 256 × 256, small. */
+export interface AvatarImage {
+  blob: Blob
+  contentType: 'image/webp' | 'image/jpeg'
+}
+
+/** A creator's picture, as the admin sees it. */
+export interface AvatarItem {
+  handle: string
+  displayName: string
+  avatarUrl: string
+  changedAt: string
+  banned: boolean
 }
 
 export interface Submission extends Prompt {
@@ -214,6 +234,9 @@ export interface Api {
   checkHandle(handle: string): Promise<{ available: boolean }>
   createProfile(input: ProfileInput): Promise<CreatorProfile>
   updateProfile(input: ProfileInput): Promise<CreatorProfile>
+  /** Uploads your picture and makes it yours. Everyone else sees it once the publisher has run. */
+  setAvatar(image: AvatarImage): Promise<CreatorProfile>
+  removeAvatar(): Promise<CreatorProfile>
   submitPrompt(draft: PromptDraft): Promise<Submission>
   updateSubmission(id: string, draft: PromptDraft): Promise<Submission>
   deleteSubmission(id: string): Promise<void>
@@ -224,6 +247,9 @@ export interface Api {
   remove(id: string, reason: string): Promise<void>
   getReports(): Promise<ReportItem[]>
   resolveReport(id: string, action: 'dismiss' | 'actioned'): Promise<void>
+  /** Creators' pictures, newest first: they go up without a review. */
+  getAvatars(): Promise<AvatarItem[]>
+  takeDownAvatar(handle: string): Promise<void>
   setBan(handle: string, banned: boolean, reason?: string): Promise<void>
 }
 

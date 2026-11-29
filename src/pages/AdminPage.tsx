@@ -2,6 +2,7 @@ import { Check, CircleCheck, Inbox, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
+import { AvatarsPanel } from '@/components/admin/AvatarsPanel'
 import { BanButton } from '@/components/admin/moderation'
 import { ReportsPanel } from '@/components/admin/ReportsPanel'
 import { SignInPanel } from '@/components/auth/SignInPanel'
@@ -25,7 +26,7 @@ export default function AdminPage() {
   const { isAdmin, checking } = useIsAdmin()
   const queue = useAdminQueue(isAdmin)
   const reports = useAdminReports(isAdmin)
-  const [tab, setTab] = useState<'queue' | 'reports'>('queue')
+  const [tab, setTab] = useState<'queue' | 'reports' | 'photos'>('queue')
   const [selected, setSelected] = useState(0)
   const [rejecting, setRejecting] = useState<string | null>(null)
   const moderate = useModerate()
@@ -96,6 +97,8 @@ export default function AdminPage() {
           [
             ['queue', 'Waiting for review', items.length],
             ['reports', 'Reports', reports.data?.length ?? 0],
+            // (No count: they don't wait for anything.)
+            ['photos', 'Photos', 0],
           ] as const
         ).map(([id, label, count]) => (
           <button
@@ -115,7 +118,9 @@ export default function AdminPage() {
         ))}
       </div>
 
-      {tab === 'reports' ? (
+      {tab === 'photos' ? (
+        <AvatarsPanel />
+      ) : tab === 'reports' ? (
         <ReportsPanel />
       ) : queue.isPending ? (
         <div className="space-y-4">
