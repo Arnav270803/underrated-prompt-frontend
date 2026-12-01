@@ -452,7 +452,10 @@ describe('skeletons', () => {
   it('come in after a moment, and neither that nor their breathing happens where less motion is asked for', () => {
     const css = read('src/index.css').replace(/\r\n/g, '\n')
     assert.match(css, /\.skeleton \{\s*animation: skeleton-in [\d.]+s ease-out 0\.12s both;/)
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.skeleton,\s*\.bone \{\s*animation: none;/)
+    assert.match(css, /\.breathing \{\s*animation: skeleton-breathe [\d.]+s ease-in-out [\d.]+s infinite;/)
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.skeleton,\s*\.breathing \{\s*animation: none;/)
+    // All of one together: no line of it moves by itself.
+    assert.doesNotMatch(css.match(/\.bone \{[^}]*\}/)![0], /animation/)
   })
 
   it('are the only placeholders: nothing pulses on its own account, and no page shows a spinner', () => {

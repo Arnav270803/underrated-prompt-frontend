@@ -5,7 +5,9 @@ import { AuthProvider } from './auth/AuthProvider'
 import { ToastProvider } from './components/ui/Toast'
 import { router } from './router'
 
-const loadMotionFeatures = () => import('./lib/motion-features').then((mod) => mod.default)
+/** Asked for at once, not when the first page is there: a page's heading and its cards come into view with it. */
+const motionFeatures = import('./lib/motion-features').then((mod) => mod.default)
+const loadMotionFeatures = () => motionFeatures
 
 const queryClient = new QueryClient({
   defaultOptions: {

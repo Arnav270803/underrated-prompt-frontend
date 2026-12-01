@@ -5,11 +5,11 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-/** Around all of it. A screen reader hears the label, once. */
-export function Loading({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+/** Around all of it. A screen reader hears the label, once. `still`: it says itself which part of it breathes. */
+export function Loading({ label, className, still, children }: { label: string; className?: string; still?: boolean; children: ReactNode }) {
   return (
     <div role="status" aria-busy="true" aria-label={label} className={cn('skeleton', className)}>
-      {children}
+      {still ? children : <div className="breathing">{children}</div>}
     </div>
   )
 }

@@ -158,21 +158,27 @@
   }
 }
 
-/* Skeletons (components/ui/skeleton.tsx): they come in after a moment, and breathe. */
+/*
+ * Skeletons (components/ui/skeleton.tsx): they come in after a moment, and breathe. All of one together: each line by itself
+ * would be a layer and an event of its own, and on a slow phone a hundred of them keep the page waiting that they announce.
+ */
 @layer components {
   .skeleton {
     animation: skeleton-in 0.24s ease-out 0.12s both;
   }
 
+  .breathing {
+    animation: skeleton-breathe 2.4s ease-in-out 0.36s infinite;
+  }
+
   .bone {
     border-radius: 3px;
     background-color: rgb(246 241 234 / 0.07);
-    animation: bone-breathe 2.4s ease-in-out infinite;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .skeleton,
-    .bone {
+    .breathing {
       animation: none;
     }
   }
@@ -184,9 +190,9 @@
   }
 }
 
-@keyframes bone-breathe {
+@keyframes skeleton-breathe {
   50% {
-    opacity: 0.5;
+    opacity: 0.66;
   }
 }
 

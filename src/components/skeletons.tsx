@@ -46,10 +46,13 @@ export function SkillsSkeleton() {
 
 export function ProfileSkeleton({ cards = 6 }: { cards?: number }) {
   return (
-    <Loading label="Loading profile" className="px-1">
+    // (Not the pass: its strap is a bright one.)
+    <Loading label="Loading profile" className="px-1" still>
       <PassLayout pass={<PassSkeleton />}>
-        <BoneLine className="mb-4 h-[39px]" bone="h-6 w-32" />
-        <PromptGridSkeleton count={cards} narrow />
+        <div className="breathing">
+          <BoneLine className="mb-4 h-[39px]" bone="h-6 w-32" />
+          <PromptGridSkeleton count={cards} narrow />
+        </div>
       </PassLayout>
     </Loading>
   )
