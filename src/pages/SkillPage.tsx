@@ -6,6 +6,7 @@ import { ImagesButton } from '@/components/admin/images'
 import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
 import { CreditBox } from '@/components/credit/CreditBox'
 import { CardAuthor } from '@/components/credit/CardAuthor'
+import { DeleteItemButton } from '@/components/item/DeleteItem'
 import { TypeBadge } from '@/components/prompt/bits'
 import { PagePictures } from '@/components/prompt/PagePictures'
 import { ShareLinkButton } from '@/components/prompt/page-actions'
@@ -18,7 +19,7 @@ import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
 import { ApiError, type SkillDetail } from '@/lib/api/types'
 import { cn } from '@/lib/cn'
 import { formatDate, timeAgo } from '@/lib/format'
-import { useIsAdmin, useSkill, useSkills } from '@/lib/hooks/queries'
+import { useIsAdmin, useIsOwn, useSkill, useSkills } from '@/lib/hooks/queries'
 import { recordUsed } from '@/lib/metrics'
 import { idFromSlugParam } from '@/lib/prompt-utils'
 import { moreSkills, skillPath, skillsAddress } from '@/lib/skills'
@@ -77,6 +78,7 @@ function Detail({ skill }: { skill: SkillDetail }) {
   const { isAdmin } = useIsAdmin()
   const navigate = useNavigate()
   const { id, name, whatItDoes, images, credit, author } = skill
+  const mine = useIsOwn(author)
   const item = { kind: 'skill', id, title: name } as const
 
   return (
@@ -127,6 +129,7 @@ function Detail({ skill }: { skill: SkillDetail }) {
         <PageStats stats={skill.stats} />
         <div className="flex items-center gap-2 max-sm:w-full">
           <ShareLinkButton path={skillPath(skill)} title={`${name}: an agent skill`} text={whatItDoes} />
+          {mine && <DeleteItemButton item={item} onDeleted={() => navigate('/profile', { replace: true })} />}
         </div>
       </div>
       {isAdmin && (
@@ -135,6 +138,7 @@ function Detail({ skill }: { skill: SkillDetail }) {
           <EditCreditButton item={item} credit={credit} />
           <ImagesButton item={item} count={images?.length ?? 0} />
           <RemoveSkillButton skillId={id} name={name} onRemoved={() => navigate('/skills')} />
+          {!mine && <DeleteItemButton item={item} look="admin" onDeleted={() => navigate('/skills', { replace: true })} />}
         </AdminStrip>
       )}
 

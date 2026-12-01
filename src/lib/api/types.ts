@@ -365,12 +365,12 @@ export interface Api {
   removeAvatar(): Promise<CreatorProfile>
   submitPrompt(draft: PromptDraft): Promise<Submission>
   updateSubmission(id: string, draft: PromptDraft): Promise<Submission>
-  deleteSubmission(id: string): Promise<void>
   getMySubmissions(): Promise<Submission[]>
   submitSkill(draft: SkillDraft): Promise<SkillSubmission>
   updateSkillSubmission(id: string, draft: SkillDraft): Promise<SkillSubmission>
-  deleteSkillSubmission(id: string): Promise<void>
   getMySkills(): Promise<SkillSubmission[]>
+  /** For good: one's own, whatever state it is in, or (an admin) anybody's. */
+  deleteItem(item: ItemRef): Promise<void>
   getQueue(): Promise<QueueItem[]>
   approve(item: ItemRef): Promise<void>
   reject(item: ItemRef, reason: string): Promise<void>

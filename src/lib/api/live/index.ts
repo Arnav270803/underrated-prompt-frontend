@@ -63,6 +63,7 @@ import {
   type TrendWindow,
 } from '../types'
 import { freshestTotals, summarize } from '../../creator'
+import { isDeleted, withoutDeleted } from '../../deleted'
 import { beacon, call, forgetFiles, readFile } from './http'
 import { addPending, loadSkillStats, loadStats, skillStatsFor, statsFor } from './stats'
 
@@ -232,10 +233,11 @@ export const liveApi = {
   async getFeed({ sort, type, page }: { sort: SortKey; type: FeedScope; page: number }): Promise<FeedPage> {
     const [feed] = await Promise.all([readFile<FeedFile>(FILE_PATHS.feed(sort, type, page)), loadStats()])
     if (!feed) return { items: [], nextPage: null, total: 0, generatedAt: new Date().toISOString() }
+    const items = withoutDeleted(feed.items)
     return {
-      items: feed.items.map(toPrompt),
+      items: items.map(toPrompt),
       nextPage: feed.page < feed.pages ? feed.page + 1 : null,
-      total: feed.total,
+      total: feed.total - (feed.items.length - items.length),
       generatedAt: feed.generatedAt,
     }
   },
@@ -243,38 +245,38 @@ export const liveApi = {
   /** CDN: data/trending/<window>.json */
   async getTrending(window: TrendWindow): Promise<RankedPrompt[]> {
     const [file] = await Promise.all([readFile<TrendingFile>(FILE_PATHS.trending(window)), loadStats()])
-    return (file?.items ?? []).map((card) => ({ ...toPrompt(card), rank: card.rank }))
+    return withoutDeleted(file?.items ?? []).map((card) => ({ ...toPrompt(card), rank: card.rank }))
   },
 
   /** CDN: data/p/<id>.json */
   async getPrompt(id: string): Promise<Prompt> {
     const [file] = await Promise.all([readFile<PromptFile>(FILE_PATHS.prompt(id)), loadStats()])
-    if (!file) throw notFound('prompt')
+    if (!file || isDeleted(id)) throw notFound('prompt')
     return toPrompt(file.prompt)
   },
 
   /** The "More like this" part of data/p/<id>.json (the same request as the prompt). */
   async getRelated(id: string): Promise<Prompt[]> {
     const [file] = await Promise.all([readFile<PromptFile>(FILE_PATHS.prompt(id)), loadStats()])
-    return (file?.related ?? []).map(toPrompt)
+    return withoutDeleted(file?.related ?? []).map(toPrompt)
   },
 
   /** CDN: data/search/index.json */
   async getSearchIndex(): Promise<SearchIndex> {
     const [file] = await Promise.all([readFile<SearchIndexFile>(FILE_PATHS.searchIndex, 60_000), loadStats()])
-    return { items: (file?.items ?? []).map(toPrompt), generatedAt: file?.generatedAt ?? new Date().toISOString() }
+    return { items: withoutDeleted(file?.items ?? []).map(toPrompt), generatedAt: file?.generatedAt ?? new Date().toISOString() }
   },
 
   /** CDN: data/skills/index.json */
   async getSkills(): Promise<Skill[]> {
     const [file] = await Promise.all([readFile<SkillsFile>(FILE_PATHS.skills), loadSkillStats()])
-    return (file?.items ?? []).map(toSkill)
+    return withoutDeleted(file?.items ?? []).map(toSkill)
   },
 
   /** CDN: data/skills/<id>.json */
   async getSkill(id: string): Promise<SkillDetail> {
     const [file] = await Promise.all([readFile<SkillFile>(FILE_PATHS.skill(id)), loadSkillStats()])
-    if (!file) throw notFound('skill')
+    if (!file || isDeleted(id)) throw notFound('skill')
     const skill: ServerSkillDetail = file.skill
     return { ...skill, stats: skillStatsFor(skill.id) }
   },
@@ -331,12 +333,12 @@ export const liveApi = {
     const [file] = await Promise.all([readFile<CreatorFile>(FILE_PATHS.creator(handle.toLowerCase())), loadStats()])
     if (!file) throw notFound('creator')
     if (file.skills?.length) await loadSkillStats()
-    const prompts = file.prompts.map(toPrompt)
+    const prompts = withoutDeleted(file.prompts).map(toPrompt)
     const cards = summarize(prompts)
     return {
       profile: file.profile,
       prompts,
-      skills: (file.skills ?? []).map(toSkill),
+      skills: withoutDeleted(file.skills ?? []).map(toSkill),
       // (A file from before passes existed has none of these.)
       totals: freshestTotals(file.totals ?? cards.totals, cards.totals),
       makes: file.makes ?? cards.makes,
@@ -383,11 +385,6 @@ export const liveApi = {
     )
   },
 
-  async deleteSubmission(id: string): Promise<void> {
-    await call('DELETE', `/prompts/${id}`, { auth: true })
-    forgetFiles()
-  },
-
   async getMySubmissions(): Promise<Submission[]> {
     const { items } = await call<{ items: ServerSubmission[] }>('GET', '/me/prompts', { auth: true })
     return items.map(toSubmission)
@@ -405,14 +402,15 @@ export const liveApi = {
     )
   },
 
-  async deleteSkillSubmission(id: string): Promise<void> {
-    await call('DELETE', `/skills/${id}`, { auth: true })
-    forgetFiles()
-  },
-
   async getMySkills(): Promise<SkillSubmission[]> {
     const { items } = await call<MySkillsResponse>('GET', '/me/skills', { auth: true })
     return items.map(toSkillSubmission)
+  },
+
+  /** DELETE /api/prompts/:id or /api/skills/:id. The server checks whose it is. */
+  async deleteItem({ kind, id }: ItemRef): Promise<void> {
+    await call('DELETE', `/${kind}s/${id}`, { auth: true })
+    forgetFiles()
   },
 
   /* ---- admin ---- */

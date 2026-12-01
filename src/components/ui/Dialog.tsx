@@ -7,6 +7,10 @@ interface ModalProps {
   onClose: () => void
   /** What a screen reader calls it. */
   label: string
+  /** "alertdialog": a question that has to be answered. */
+  role?: 'dialog' | 'alertdialog'
+  /** The ID of what a screen reader reads out with it. */
+  describedBy?: string
   /** On phones: a sheet that comes up from the bottom edge, as wide as the screen. */
   sheet?: boolean
   children: ReactNode
@@ -15,14 +19,20 @@ interface ModalProps {
 
 const SHEET = 'max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0'
 
-/** A bare native <dialog>: focus trapping, Escape and the inert background come from the browser. */
-export function Modal({ open, onClose, label, sheet, children, className }: ModalProps) {
+/**
+ * A bare native <dialog>: focus trapping, Escape and the inert background come from the browser. The focus starts on whatever
+ * is marked `data-autofocus` in it, or else on the first thing there is.
+ */
+export function Modal({ open, onClose, label, role, describedBy, sheet, children, className }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    }
     if (!open && dialog.open) dialog.close()
   }, [open])
 
@@ -35,7 +45,9 @@ export function Modal({ open, onClose, label, sheet, children, className }: Moda
   return (
     <dialog
       ref={ref}
+      role={role}
       aria-label={label}
+      aria-describedby={describedBy}
       data-sheet={sheet || undefined}
       onClose={() => {
         // (The event comes a moment later: ignore it if the dialog has been opened again since.)

@@ -16,7 +16,7 @@ npm run dev:live   # against the local backend (run `npm run dev` in the backend
 ```bash
 npm run check      # TypeScript, then the tests
 npm run typecheck  # TypeScript
-npm test           # the theme's contrast, the finder, the taste, the visitor ID, what counts as seen and used, creators' passes, marks and photos, the prompt page, credits, skills, example images (Node's own test runner, test/). ui.test.ts renders the app's real pages (test/support/app.ts), api.test.ts calls both clients
+npm test           # the theme's contrast, the finder, the taste, the visitor ID, what counts as seen and used, creators' passes, marks and photos, the prompt page, credits, skills, example images, deleting (Node's own test runner, test/). ui.test.ts renders the app's real pages (test/support/app.ts); delete.test.ts clicks through them in a DOM (test/support/screen.ts, happy-dom); api.test.ts calls both clients
 npm run build      # production build in dist/ (demo mode)
 npm run build:live # production build against the local backend; `npm run preview:live` serves it
 npm run brand      # redraws the icons and link-preview image in public/ from the mark (brand/README.md)
@@ -57,6 +57,7 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/components/share/`, `src/pages/SharePage.tsx`, `ShareSkillPage.tsx` | The share forms, one for a prompt and one for a skill, and what both have in common. `ImageUploader.tsx` adds, describes, orders, replaces and removes images; the admin's editor (`components/admin/ImagesEditor.tsx`, for anything published) is the same one |
 | `src/components/credit/`, `src/lib/credit.ts` | Who made a prompt or a skill, when somebody else posted it: the box on its page, the name on its card. How a credit is put into words is in `src/contract/credit.ts` |
 | `src/components/choice/`, `src/components/admin/ChoicePanel.tsx`, `curation.tsx` | Admin choice: the badge, the chip that shows only those (`?choice=1` on the home page reads the publisher's own list of them), and the admin's controls for the flag and the credits |
+| `src/components/item/DeleteItem.tsx`, `src/components/ui/ConfirmDialog.tsx`, `src/lib/deleted.ts`, `src/lib/hooks/drop.ts` | Deleting a prompt or a skill for good: the button (on its page, your profile, the admin's list), the question before it, and what keeps it out of every list in this browser until the public files have caught up |
 | `src/components/profile/` | The creator pass (front, back, the strap), the creator's card on a prompt's page, the photo or mark, and the dialog that crops and uploads a photo |
 | `src/lib/prompt-page.ts` | What goes around the prompt on its page: its pictures, and the lists under it (more from its creator, from the creator's file; more like it, from its own) |
 | `src/lib/avatar-mark.ts`, `badges.ts` | The mark drawn for a creator without a photo, made from the handle alone, and the badges' names, signs and what they take (the rules are in `src/contract/creator.ts`) |

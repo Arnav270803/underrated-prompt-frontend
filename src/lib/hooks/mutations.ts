@@ -20,11 +20,13 @@ import {
   type SkillDraft,
 } from '../api/types'
 import { curated } from '../credit'
+import { markDeleted } from '../deleted'
 import { recordUsed } from '../metrics'
 import { ensurePresence } from '../presence'
 import { getVisitorId } from '../visitor'
+import { dropFromLists } from './drop'
 import { qk, PUBLIC_DATA_KEYS } from './keys'
-import { copiedIds, likedIds } from './local'
+import { copiedIds, forgetLocally, likedIds } from './local'
 
 function setPromptStats(queryClient: QueryClient, id: string, update: (stats: PromptStats) => PromptStats) {
   queryClient.setQueryData<Prompt>(qk.prompt(id), (prev) => (prev ? { ...prev, stats: update(prev.stats) } : prev))
@@ -170,20 +172,6 @@ export function useSubmitPrompt(editingId?: string) {
   })
 }
 
-export function useDeleteSubmission() {
-  const queryClient = useQueryClient()
-  const { session } = useAuth()
-  return useMutation({
-    mutationFn: (id: string) => api.deleteSubmission(id),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: qk.mySubmissions(session?.userId) }),
-        queryClient.invalidateQueries({ queryKey: qk.queue }),
-        refreshPublicDataAfterPublish(queryClient),
-      ]),
-  })
-}
-
 export function useSubmitSkill(editingId?: string) {
   const queryClient = useQueryClient()
   const { session } = useAuth()
@@ -197,17 +185,38 @@ export function useSubmitSkill(editingId?: string) {
   })
 }
 
-export function useDeleteSkillSubmission() {
+/** Its page is left first; then what was read for it goes. */
+const LEAVE_PAGE_MS = 1_500
+
+/**
+ * Deletes a prompt or a skill for good: one's own, or (an admin) anybody's. From here on it is in no list in this browser,
+ * whatever the public files still say: those follow within a minute or two (src/lib/deleted.ts).
+ */
+export function useDeleteItem() {
   const queryClient = useQueryClient()
-  const { session } = useAuth()
   return useMutation({
-    mutationFn: (id: string) => api.deleteSkillSubmission(id),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: qk.mySkills(session?.userId) }),
-        queryClient.invalidateQueries({ queryKey: qk.queue }),
-        refreshPublicDataAfterPublish(queryClient),
-      ]),
+    mutationFn: async (item: ItemRef) => {
+      try {
+        await api.deleteItem(item)
+      } catch (error) {
+        // It isn't there any more (another tab, another admin): that is what was wanted.
+        if (!(error instanceof ApiError && error.status === 404)) throw error
+      }
+    },
+    // (Nothing to wait for: whoever asked goes on at once.)
+    onSuccess: (_result, { kind, id }) => {
+      markDeleted(id)
+      forgetLocally(id)
+      dropFromLists(queryClient, id)
+      setTimeout(() => {
+        for (const queryKey of [kind === 'prompt' ? qk.prompt(id) : qk.skill(id), qk.related(id)]) queryClient.removeQueries({ queryKey })
+      }, LEAVE_PAGE_MS)
+      // (The server's own lists have it no more: read again, so that nothing else in them is out of date.)
+      for (const queryKey of [kind === 'prompt' ? ['my-submissions'] : ['my-skills'], qk.queue, qk.reports]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
+      void refreshPublicDataAfterPublish(queryClient)
+    },
   })
 }
 

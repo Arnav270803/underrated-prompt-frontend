@@ -64,6 +64,7 @@ const KEYS = {
   bans: 'up:mock:bans',
   curation: 'up:mock:curation',
   removedSkills: 'up:mock:removed-skills',
+  deleted: 'up:mock:deleted',
 } as const
 
 const RESERVED_HANDLES = new Set([
@@ -152,10 +153,11 @@ function allPublished(): Prompt[] {
   const copies = readSet(KEYS.copies)
   const seen = readSet(KEYS.seen)
   const used = readSet(KEYS.used)
+  const deleted = readSet(KEYS.deleted)
   const fromUsers = loadSubmissions()
     .filter((s) => s.status === 'published')
     .map(toPublicPrompt)
-  return [...SEED_PROMPTS, ...fromUsers].map((p) => ({
+  return [...SEED_PROMPTS.filter(({ id }) => !deleted.has(id)), ...fromUsers].map((p) => ({
     ...curated(p, curation[p.id] ?? {}),
     images: images[p.id] ?? p.images,
     author: { ...p.author, avatarUrl: avatarOf(p.author.handle) },
@@ -172,7 +174,7 @@ function allPublished(): Prompt[] {
 function allSkills(): SkillDetail[] {
   const curation = loadCuration()
   const images = loadImages()
-  const removed = readSet(KEYS.removedSkills)
+  const removed = new Set([...readSet(KEYS.removedSkills), ...readSet(KEYS.deleted)])
   const seen = readSet(KEYS.seen)
   const used = readSet(KEYS.used)
   const fromUsers = loadSkills()
@@ -673,13 +675,6 @@ export const mockApi = {
     return toSubmission(stored)
   },
 
-  /** DELETE /api/prompts/:id */
-  async deleteSubmission(id: string): Promise<void> {
-    const current = requireSession()
-    await wait(200, 400)
-    saveSubmissions(loadSubmissions().filter((s) => !(s.id === id && s.ownerId === current.userId)))
-  },
-
   /** GET /api/me/prompts */
   async getMySubmissions(): Promise<Submission[]> {
     const current = requireSession()
@@ -738,13 +733,6 @@ export const mockApi = {
     return stripOwner(stored)
   },
 
-  /** DELETE /api/skills/:id */
-  async deleteSkillSubmission(id: string): Promise<void> {
-    const current = requireSession()
-    await wait(200, 400)
-    saveSkills(loadSkills().filter((s) => !(s.id === id && s.ownerId === current.userId)))
-  },
-
   /** GET /api/me/skills */
   async getMySkills(): Promise<SkillSubmission[]> {
     const current = requireSession()
@@ -753,6 +741,36 @@ export const mockApi = {
       .filter((s) => s.ownerId === current.userId)
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
       .map((s) => stripOwner(s))
+  },
+
+  /** DELETE /api/prompts/:id · /api/skills/:id — one's own, or (the admin) anybody's. */
+  async deleteItem({ kind, id }: ItemRef): Promise<void> {
+    const current = requireSession()
+    await wait(300, 600)
+    const prompts = loadSubmissions()
+    const skills = loadSkills()
+    const shared = (kind === 'prompt' ? prompts : skills).find((s) => s.id === id)
+    const seeded = (kind === 'prompt' ? SEED_PROMPTS : SEED_SKILLS).some((s) => s.id === id) && !readSet(KEYS.deleted).has(id)
+    if (!shared && !seeded) throw new ApiError(`That ${kind} was not found.`, 404, 'not_found')
+    if (shared?.ownerId !== current.userId && !current.isAdmin) {
+      throw new ApiError(`Only whoever posted a ${kind} can delete it.`, 403, 'forbidden')
+    }
+    if (seeded) saveSet(KEYS.deleted, new Set([...readSet(KEYS.deleted), id]))
+    else if (kind === 'prompt') saveSubmissions(prompts.filter((s) => s.id !== id))
+    else saveSkills(skills.filter((s) => s.id !== id))
+    // And what this browser kept about it.
+    for (const key of [KEYS.likes, KEYS.copies, KEYS.seen, KEYS.used]) {
+      const ids = readSet(key)
+      if (ids.delete(id)) saveSet(key, ids)
+    }
+    for (const key of [KEYS.curation, KEYS.images]) {
+      const { [id]: _gone, ...rest } = readJSON<Record<string, unknown>>(key, {})
+      writeJSON(key, rest)
+    }
+    writeJSON(
+      KEYS.reports,
+      readJSON<Array<{ promptId: string }>>(KEYS.reports, []).filter((report) => report.promptId !== id),
+    )
   },
 
   /* ---- admin ---- */

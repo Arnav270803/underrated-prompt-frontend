@@ -99,6 +99,14 @@ export function notePrompt({ id, type, tools, tags }: Prompt, mark?: 'opened' | 
   })
 }
 
+/** Something was deleted for good: nothing here names it any more. */
+export function forgetLocally(id: string): void {
+  for (const store of [savedStore, likedStore, copiedStore]) {
+    if (store.get().includes(id)) store.set((prev) => prev.filter((other) => other !== id))
+  }
+  if (notedStore.get().some((entry) => entry.id === id)) notedStore.set((prev) => prev.filter((entry) => entry.id !== id))
+}
+
 const NONE: readonly Prompt[] = []
 
 /** Everything the taste is made from. `prompts`: ones already on the page, for lists older than the notes. */

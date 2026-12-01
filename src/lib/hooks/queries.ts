@@ -74,6 +74,13 @@ export function useIsAdmin(): { isAdmin: boolean; checking: boolean } {
   return { isAdmin: Boolean(session) && me.data?.isAdmin === true, checking: Boolean(session) && me.isPending }
 }
 
+/** Whether the signed-in creator posted it, as far as this browser knows: the server checks it when it matters. */
+export function useIsOwn({ handle }: { handle: string }): boolean {
+  const { session } = useAuth()
+  const me = useMe()
+  return Boolean(session) && me.data?.profile?.handle === handle
+}
+
 export function useMySubmissions() {
   const { session } = useAuth()
   return useQuery({

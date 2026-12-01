@@ -37,6 +37,9 @@
   --color-danger-2: #fca5a5; /* text on danger-surface */
   --color-danger-surface: #3a1d1d;
   --color-danger-surface-2: #4a2222; /* its hover */
+  --color-destroy: #b3341c; /* the button that deletes for good: the brand's orange, burnt */
+  --color-destroy-2: #bf3d20; /* its hover */
+  --color-destroy-ink: #fff4ea;
   --color-warning: #fbbf24;
   /* Icon tints in the finder. */
   --color-peach: #ffc79c;

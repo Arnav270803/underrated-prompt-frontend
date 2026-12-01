@@ -39,8 +39,9 @@ describe('contrast (WCAG AA, small text: 4.5:1)', () => {
     ['warning', SURFACES],
     ['live', SURFACES],
     ['danger-2', [...SURFACES, 'danger-surface', 'danger-surface-2']],
-    // Text on the orange buttons.
+    // Text on the orange buttons, and on the one that deletes for good.
     ['accent-ink', ['accent', 'accent-2']],
+    ['destroy-ink', ['destroy', 'destroy-2']],
     // The selected filter chip: dark text on the light fill; the before/after handle.
     ['ink', ['fg', 'fg-2']],
   ]

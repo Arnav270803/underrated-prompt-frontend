@@ -1,5 +1,8 @@
-/** Admin controls: remove a prompt, take down a creator's photo, ban or unban a creator. */
-import { Ban, ImageOff, Trash2, UserCheck } from 'lucide-react'
+/**
+ * Admin controls: take a prompt down with a reason (deleting it for good is another thing: components/item), take down a
+ * creator's photo, ban or unban a creator.
+ */
+import { Ban, EyeOff, ImageOff, UserCheck } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -35,10 +38,10 @@ export function RemovePromptButton({
       {
         onSuccess: () => {
           setOpen(false)
-          toast({ title: 'Removed', description: `“${title}” disappears from the site within a minute or two.`, tone: 'info' })
+          toast({ title: 'Taken down', description: `“${title}” disappears from the site within a minute or two.`, tone: 'info' })
           onRemoved?.()
         },
-        onError: (error) => toast({ title: "Couldn't remove it", description: errorText(error), tone: 'error' }),
+        onError: (error) => toast({ title: "Couldn't take it down", description: errorText(error), tone: 'error' }),
       },
     )
   }
@@ -46,13 +49,13 @@ export function RemovePromptButton({
   return (
     <>
       <Button variant="danger" size={size} onClick={() => setOpen(true)}>
-        <Trash2 className="size-4" aria-hidden /> Remove prompt
+        <EyeOff className="size-4" aria-hidden /> Take down
       </Button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Remove this prompt?"
-        description="It comes off every page within a minute. The creator sees your reason in their submissions."
+        title="Take this prompt down?"
+        description="It comes off every page within a minute or two. Its creator keeps it, and sees your reason beside it."
       >
         <form onSubmit={submit} className="space-y-4">
           <input
@@ -69,7 +72,7 @@ export function RemovePromptButton({
               Cancel
             </Button>
             <Button type="submit" variant="danger" loading={remove.isPending}>
-              Remove
+              Take down
             </Button>
           </div>
         </form>

@@ -12,20 +12,24 @@ const localStorage = {
 }
 const nothing = () => undefined
 
-// As much of a browser as the modules ask for while they are loaded and rendered.
-Object.assign(globalThis, {
-  window: {
+// As much of a browser as the modules ask for while they are loaded and rendered. (With dom.ts there is a whole one.)
+if ('document' in globalThis) {
+  for (const place of [globalThis, globalThis.window]) Object.defineProperty(place, 'localStorage', { value: localStorage, configurable: true })
+} else {
+  Object.assign(globalThis, {
+    window: {
+      localStorage,
+      addEventListener: nothing,
+      removeEventListener: nothing,
+      matchMedia: () => ({ matches: false, addEventListener: nothing, removeEventListener: nothing }),
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+      location: { origin: 'https://example.com', pathname: '/', search: '' },
+      history: { length: 1 },
+    },
     localStorage,
-    addEventListener: nothing,
-    removeEventListener: nothing,
-    matchMedia: () => ({ matches: false, addEventListener: nothing, removeEventListener: nothing }),
-    setTimeout: globalThis.setTimeout,
-    clearTimeout: globalThis.clearTimeout,
-    location: { origin: 'https://example.com', pathname: '/', search: '' },
-    history: { length: 1 },
-  },
-  localStorage,
-})
+  })
+}
 
 export async function openVite() {
   const vite = await createServer({

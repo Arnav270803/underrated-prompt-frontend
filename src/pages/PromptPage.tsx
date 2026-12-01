@@ -6,6 +6,7 @@ import { ImagesButton } from '@/components/admin/images'
 import { RemovePromptButton } from '@/components/admin/moderation'
 import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
 import { CreditBox } from '@/components/credit/CreditBox'
+import { DeleteItemButton } from '@/components/item/DeleteItem'
 import { CreatorCard } from '@/components/profile/CreatorCard'
 import { BookmarkButton, LikeButton } from '@/components/prompt/actions'
 import { HighlightedPrompt, ToolChip, TypeBadge } from '@/components/prompt/bits'
@@ -23,7 +24,7 @@ import { DEFAULT_SORT } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { formatDate, formatNumber, hostname, timeAgo } from '@/lib/format'
 import { notePrompt } from '@/lib/hooks/local'
-import { useCreator, useFeed, useIsAdmin, usePrompt, useRelated } from '@/lib/hooks/queries'
+import { useCreator, useFeed, useIsAdmin, useIsOwn, usePrompt, useRelated } from '@/lib/hooks/queries'
 import { recordUsed } from '@/lib/metrics'
 import { moreLists, others, pagePictures, totalsNow } from '@/lib/prompt-page'
 import { idFromSlugParam, parseSampleOutput, promptPath } from '@/lib/prompt-utils'
@@ -69,6 +70,7 @@ export default function PromptPage() {
 /** Who and what first, then the numbers and what to do with it, the prompt (once), what goes with it, and more. */
 function PromptDetail({ prompt }: { prompt: Prompt }) {
   const { isAdmin } = useIsAdmin()
+  const mine = useIsOwn(prompt.author)
   const navigate = useNavigate()
   const { credit } = prompt
   // Who it's about is whoever made it. If somebody else posted it, their pass and their other prompts aren't.
@@ -126,7 +128,7 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
           <LikeButton prompt={prompt} />
           <BookmarkButton prompt={prompt} withLabel />
           <ShareLinkButton path={promptPath(prompt)} title={prompt.title} text={prompt.whatItDoes} />
-          <ReportButton prompt={prompt} />
+          {mine ? <DeleteItemButton item={item} onDeleted={() => navigate('/profile', { replace: true })} /> : <ReportButton prompt={prompt} />}
         </div>
       </div>
       {isAdmin && (
@@ -135,6 +137,7 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
           <EditCreditButton item={item} credit={credit} />
           <ImagesButton item={item} count={prompt.images.length} />
           <RemovePromptButton promptId={prompt.id} title={prompt.title} onRemoved={() => navigate('/')} />
+          {!mine && <DeleteItemButton item={item} look="admin" onDeleted={() => navigate('/', { replace: true })} />}
         </AdminStrip>
       )}
 

@@ -1,9 +1,10 @@
-import { ArrowLeft, ExternalLink, EyeOff, LogOut, Pencil, Plus, ShieldCheck, Sparkles, Trash, UserPen } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowLeft, ExternalLink, EyeOff, LogOut, Pencil, Plus, ShieldCheck, Sparkles, UserPen } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
 import { ProfileForm } from '@/components/auth/ProfileForm'
 import { SignInPanel } from '@/components/auth/SignInPanel'
+import { DeleteItemButton } from '@/components/item/DeleteItem'
 import { AvatarDialog } from '@/components/profile/AvatarDialog'
 import { CreatorPass, PassLayout, PassSkeleton } from '@/components/profile/CreatorPass'
 import { MiniThumb, StatusBadge } from '@/components/prompt/bits'
@@ -12,11 +13,9 @@ import { StatsToggle } from '@/components/prompt/stats'
 import { SkillCard } from '@/components/skill/SkillCard'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
-import { useToast } from '@/components/ui/Toast'
 import type { CreatorProfile, SkillSubmission, Submission } from '@/lib/api/types'
 import { summarize } from '@/lib/creator'
 import { timeAgo } from '@/lib/format'
-import { useDeleteSkillSubmission, useDeleteSubmission } from '@/lib/hooks/mutations'
 import { useMe, useMySkills, useMySubmissions } from '@/lib/hooks/queries'
 
 export default function ProfilePage() {
@@ -150,6 +149,9 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
   const hidden = [...submissions.map(promptItem), ...skills.map(skillItem)]
     .filter(({ item }) => item.status !== 'published')
     .sort((a, b) => Date.parse(b.item.updatedAt) - Date.parse(a.item.updatedAt))
+  const top = useRef<HTMLDivElement>(null)
+  // (The button that was pressed is gone, and the focus with it.)
+  const onDeleted = () => top.current?.focus({ preventScroll: true })
   if (!submissions.length && !skills.length)
     return (
       <EmptyState
@@ -166,7 +168,7 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
     )
 
   return (
-    <div className="space-y-9">
+    <div ref={top} tabIndex={-1} className="space-y-9 outline-none">
       {hidden.length > 0 && (
         <section aria-labelledby="own-hidden">
           <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -179,7 +181,7 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
           </div>
           <ul className="space-y-3">
             {hidden.map((own) => (
-              <HiddenRow key={own.item.id} own={own} />
+              <HiddenRow key={own.item.id} own={own} onDeleted={onDeleted} />
             ))}
           </ul>
         </section>
@@ -198,7 +200,7 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
               <li key={s.id}>
                 <PromptCard prompt={s} index={i} />
                 <div className="mt-1 flex justify-end">
-                  <RemoveButton own={promptItem(s)} />
+                  <DeleteButton own={promptItem(s)} onDeleted={onDeleted} />
                 </div>
               </li>
             ))}
@@ -220,7 +222,7 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
               <li key={s.id}>
                 <SkillCard skill={s} index={i} />
                 <div className="mt-1 flex justify-end">
-                  <RemoveButton own={skillItem(s)} />
+                  <DeleteButton own={skillItem(s)} onDeleted={onDeleted} />
                 </div>
               </li>
             ))}
@@ -232,7 +234,7 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
 }
 
 /** Something that is waiting, wasn't approved, or was taken down: its state, and what you can do about it. */
-function HiddenRow({ own }: { own: OwnItem }) {
+function HiddenRow({ own, onDeleted }: { own: OwnItem; onDeleted: () => void }) {
   const { kind, title, item: s } = own
   return (
     <li className="flex gap-4 rounded-2xl border border-line bg-card p-3 sm:p-4">
@@ -255,40 +257,19 @@ function HiddenRow({ own }: { own: OwnItem }) {
           <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger-2">Removed: {s.removedReason}</p>
         )}
         {s.status === 'pending' && <p className="mt-2 text-[13px] text-muted">Most reviews happen within a day.</p>}
-        {s.status !== 'removed' && (
-          <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
+          {s.status !== 'removed' && (
             <Link to={kind === 'prompt' ? `/share/${s.id}` : `/share/skill/${s.id}`} className={buttonClass('secondary', 'sm')}>
               <Pencil className="size-3.5" aria-hidden /> {s.status === 'rejected' ? 'Edit & resubmit' : 'Edit'}
             </Link>
-            <RemoveButton own={own} />
-          </div>
-        )}
+          )}
+          <DeleteButton own={own} onDeleted={onDeleted} />
+        </div>
       </div>
     </li>
   )
 }
 
-function RemoveButton({ own: { kind, title, item: s } }: { own: OwnItem }) {
-  const removePrompt = useDeleteSubmission()
-  const removeSkill = useDeleteSkillSubmission()
-  const remove = kind === 'prompt' ? removePrompt : removeSkill
-  const toast = useToast()
-  const verb = s.status === 'published' ? 'Delete' : 'Withdraw'
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      loading={remove.isPending}
-      aria-label={`${verb} “${title}”`}
-      onClick={() => {
-        if (!window.confirm(`${verb} “${title}”? This can't be undone.`)) return
-        remove.mutate(s.id, {
-          onSuccess: () => toast({ title: verb === 'Delete' ? 'Deleted' : 'Withdrawn', tone: 'info' }),
-          onError: (error) => toast({ title: "Couldn't do that", description: error.message, tone: 'error' }),
-        })
-      }}
-    >
-      <Trash className="size-3.5" aria-hidden /> {verb}
-    </Button>
-  )
+function DeleteButton({ own: { kind, title, item }, onDeleted }: { own: OwnItem; onDeleted: () => void }) {
+  return <DeleteItemButton item={{ kind, id: item.id, title }} status={item.status} size="sm" onDeleted={onDeleted} />
 }

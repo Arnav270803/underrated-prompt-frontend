@@ -2,6 +2,7 @@ import { Award, CloudOff, Images, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
+import { DeleteItemButton } from '@/components/item/DeleteItem'
 import { Button } from '@/components/ui/Button'
 import { inputClass } from '@/components/ui/Field'
 import { EmptyState, Skeleton } from '@/components/ui/misc'
@@ -166,6 +167,7 @@ function Row({ item }: { item: CurationItem }) {
         ) : (
           <RemoveSkillButton skillId={id} name={title} size="sm" />
         )}
+        <DeleteItemButton item={{ kind, id, title }} look="admin" size="sm" />
       </div>
     </li>
   )

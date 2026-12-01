@@ -1,5 +1,5 @@
 /** Admin controls for what is published: the Admin choice flag, the credit, and taking a skill down. */
-import { Award, Feather, Plus, ShieldCheck, Trash2, X } from 'lucide-react'
+import { Award, EyeOff, Feather, Plus, ShieldCheck, Trash2, X } from 'lucide-react'
 import { type FormEvent, type ReactNode, useId, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -245,13 +245,13 @@ export function RemoveSkillButton({ skillId, name, onRemoved, size = 'md' }: { s
   return (
     <>
       <Button variant="danger" size={size} onClick={() => setOpen(true)}>
-        <Trash2 className="size-4" aria-hidden /> Remove skill
+        <EyeOff className="size-4" aria-hidden /> Take down
       </Button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Remove this skill?"
-        description="It comes off every page within a minute or two, and an import doesn't bring it back."
+        title="Take this skill down?"
+        description="It comes off every page within a minute or two, and an import doesn't bring it back. Whoever posted it keeps it, and sees your reason."
       >
         <form
           onSubmit={(event) => {
@@ -261,10 +261,10 @@ export function RemoveSkillButton({ skillId, name, onRemoved, size = 'md' }: { s
               {
                 onSuccess: () => {
                   setOpen(false)
-                  toast({ title: 'Removed', description: `“${name}” disappears from the site within a minute or two.`, tone: 'info' })
+                  toast({ title: 'Taken down', description: `“${name}” disappears from the site within a minute or two.`, tone: 'info' })
                   onRemoved?.()
                 },
-                onError: (error) => toast({ title: "Couldn't remove it", description: errorText(error), tone: 'error' }),
+                onError: (error) => toast({ title: "Couldn't take it down", description: errorText(error), tone: 'error' }),
               },
             )
           }}
@@ -273,7 +273,7 @@ export function RemoveSkillButton({ skillId, name, onRemoved, size = 'md' }: { s
           <input
             value={reason}
             onChange={(e) => setReason(e.target.value.slice(0, 300))}
-            placeholder="Reason (for your records)"
+            placeholder="Reason (whoever posted it sees this)"
             required
             minLength={3}
             className={cn(inputClass, 'h-10')}
@@ -284,7 +284,7 @@ export function RemoveSkillButton({ skillId, name, onRemoved, size = 'md' }: { s
               Cancel
             </Button>
             <Button type="submit" variant="danger" loading={remove.isPending}>
-              Remove
+              Take down
             </Button>
           </div>
         </form>

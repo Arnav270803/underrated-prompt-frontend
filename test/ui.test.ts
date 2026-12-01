@@ -156,12 +156,12 @@ describe("a prompt's page", () => {
   })
 
   it('shows the controls to the admin only, whatever the browser claims', async () => {
-    const controls = (html: string) => buttonsIn(mainOf(html)).flatMap(({ text }) => (/Admin choice|credit|Remove/.test(text) ? [text] : []))
+    const controls = (html: string) => buttonsIn(mainOf(html)).flatMap(({ text }) => (/Admin choice|credit|Take down|Delete/.test(text) ? [text] : []))
     const item = pick()
     assert.deepEqual(await signedInAs(null, async (me) => controls(await open(item, me))), [])
     assert.deepEqual(await signedInAs('creator', async (me) => controls(await open(item, me))), [])
-    assert.deepEqual(await signedInAs('admin', async (me) => controls(await open(item, me))), ['Admin choice: on', 'Edit credit', 'Remove prompt'])
-    assert.deepEqual(await signedInAs('admin', async (me) => controls(await open(prompt(), me))), ['Make it Admin choice', 'Add credit', 'Remove prompt'])
+    assert.deepEqual(await signedInAs('admin', async (me) => controls(await open(item, me))), ['Admin choice: on', 'Edit credit', 'Take down', 'Delete'])
+    assert.deepEqual(await signedInAs('admin', async (me) => controls(await open(prompt(), me))), ['Make it Admin choice', 'Add credit', 'Take down', 'Delete'])
   })
 })
 
@@ -343,9 +343,9 @@ describe("a skill's page", () => {
   })
 
   it('shows the controls to the admin only', async () => {
-    const controls = (html: string) => buttonsIn(mainOf(html)).flatMap(({ text }) => (/Admin choice|credit|Remove/.test(text) ? [text] : []))
+    const controls = (html: string) => buttonsIn(mainOf(html)).flatMap(({ text }) => (/Admin choice|credit|Take down|Delete/.test(text) ? [text] : []))
     assert.deepEqual(await signedInAs('creator', async (me) => controls(await open(item, me))), [])
-    assert.deepEqual(await signedInAs('admin', async (me) => controls(await open(item, me))), ['Admin choice: on', 'Edit credit', 'Remove skill'])
+    assert.deepEqual(await signedInAs('admin', async (me) => controls(await open(item, me))), ['Admin choice: on', 'Edit credit', 'Take down', 'Delete'])
   })
 })
 
@@ -382,10 +382,10 @@ describe("the admin's list", () => {
     }))
     assert.equal(rows.length, 3)
     assert.match(rows[0]!.text, /^Writing prompt Admin choice A prompt Originally by @ann in ann\/things on GitHub, MIT licence/)
-    assert.deepEqual(rows[0]!.buttons, ['Admin choice: on (true)', 'Edit credit', 'Add images', 'Remove prompt'])
+    assert.deepEqual(rows[0]!.buttons, ['Admin choice: on (true)', 'Edit credit', 'Add images', 'Take down', 'Delete'])
     assert.equal(rows[1]!.link, `/skills/a-skill-${items[1]!.id}`)
-    assert.deepEqual(rows[1]!.buttons, ['Make it Admin choice (false)', 'Edit credit', 'Add images', 'Remove skill'])
+    assert.deepEqual(rows[1]!.buttons, ['Make it Admin choice (false)', 'Edit credit', 'Add images', 'Take down', 'Delete'])
     assert.match(rows[2]!.text, /By @tester, no credit/)
-    assert.deepEqual(rows[2]!.buttons, ['Make it Admin choice (false)', 'Add credit', 'Add images', 'Remove prompt'])
+    assert.deepEqual(rows[2]!.buttons, ['Make it Admin choice (false)', 'Add credit', 'Add images', 'Take down', 'Delete'])
   })
 })
