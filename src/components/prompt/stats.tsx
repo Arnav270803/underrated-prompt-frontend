@@ -29,18 +29,15 @@ export function CardStats({ stats, onOpen }: { stats: ItemStats; onOpen: () => v
   )
 }
 
-/** On an item's own page: the same two, spelled out, and whatever else it has (`more`). On phones they share the width. */
-export function PageStats({ stats, more = [] }: { stats: ItemStats; more?: ReadonlyArray<{ label: string; value: number; icon: LucideIcon }> }) {
-  const shown = [...METRICS.map(({ key, label, icon }) => ({ label, icon, value: stats[key] })), ...more]
+/** On an item's own page, in its rail: the same two, spelled out, and whatever else it has (`more`). */
+export function PageStats({ stats, more = [] }: { stats: ItemStats; more?: ReadonlyArray<{ label: string; value: number }> }) {
+  const shown = [...METRICS.map(({ key, label }) => ({ label, value: stats[key] })), ...more]
   return (
-    <dl className="flex divide-x divide-line max-sm:w-full">
-      {shown.map(({ label, value, icon: Icon }) => (
-        <div key={label} title={`${label}: ${formatNumber(value)}`} className="flex flex-col max-sm:flex-1 max-sm:items-center sm:px-6 sm:first:pl-0 sm:last:pr-0">
-          <dt className="order-last mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-muted">
-            <Icon className="size-3.5" strokeWidth={2} aria-hidden />
-            {label}
-          </dt>
-          <dd className="text-[22px] font-semibold leading-tight tracking-[-0.015em] tabular-nums">{formatCompact(value)}</dd>
+    <dl className="flex flex-wrap items-baseline gap-x-[18px] py-1.5 sm:gap-x-[30px] sm:py-0">
+      {shown.map(({ label, value }) => (
+        <div key={label} title={`${label}: ${formatNumber(value)}`} className="flex items-baseline gap-1.5 sm:gap-2">
+          <dt className="order-last whitespace-nowrap text-[13px] text-muted">{label}</dt>
+          <dd className="font-serif text-[26px] leading-[1.15] tracking-[-0.01em] text-fg sm:text-[30px]">{formatCompact(value)}</dd>
         </div>
       ))}
     </dl>

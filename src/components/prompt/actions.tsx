@@ -1,6 +1,7 @@
 import { Bookmark, Check, Copy, Heart } from 'lucide-react'
 import { m } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import { railAction } from '@/components/detail/parts'
 import { useToast } from '@/components/ui/Toast'
 import type { Prompt } from '@/lib/api/types'
 import { copyText } from '@/lib/clipboard'
@@ -65,7 +66,8 @@ export function CopyPromptButton({
   )
 }
 
-export function BookmarkButton({ prompt, withLabel = false, disabled }: { prompt: Prompt; withLabel?: boolean; disabled?: boolean }) {
+/** On a card, or (`rail`) with a word beside it, on its page. */
+export function BookmarkButton({ prompt, rail = false, disabled }: { prompt: Prompt; rail?: boolean; disabled?: boolean }) {
   const { isSaved, toggle } = useSaved()
   const toast = useToast()
   const saved = isSaved(prompt.id)
@@ -82,17 +84,19 @@ export function BookmarkButton({ prompt, withLabel = false, disabled }: { prompt
       disabled={disabled}
       aria-pressed={saved}
       aria-label={saved ? `Remove “${prompt.title}” from saved` : `Save “${prompt.title}”`}
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center transition-colors disabled:pointer-events-none',
-        withLabel
-          ? cn('h-11 gap-2 rounded-full border px-4 text-[14px] font-semibold max-sm:flex-1 max-sm:px-2.5 sm:h-10', saved ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line-2 text-fg hover:bg-white/[0.04]')
-          : cn('h-[30px] w-[26px] rounded-md', saved ? 'text-accent' : 'text-fg-2 hover:text-fg'),
-      )}
+      className={
+        rail
+          ? cn(railAction(saved ? 'on' : 'plain'), 'shrink-0 disabled:pointer-events-none')
+          : cn(
+              'inline-flex h-[30px] w-[26px] shrink-0 items-center justify-center rounded-md transition-colors disabled:pointer-events-none',
+              saved ? 'text-accent' : 'text-fg-2 hover:text-fg',
+            )
+      }
     >
       <m.span key={String(saved)} initial={{ scale: saved ? 0.55 : 1 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 14 }} className="grid">
-        <Bookmark className={cn(withLabel ? 'size-[17px]' : 'size-[20px]', saved && 'fill-current')} strokeWidth={1.7} aria-hidden />
+        <Bookmark className={cn(rail ? 'size-[17px]' : 'size-[20px]', saved && 'fill-current')} strokeWidth={rail ? 2 : 1.7} aria-hidden />
       </m.span>
-      {withLabel && (saved ? 'Saved' : 'Save')}
+      {rail && (saved ? 'Saved' : 'Save')}
     </button>
   )
 }
@@ -115,10 +119,7 @@ export function LikeButton({ prompt }: { prompt: Prompt }) {
       onClick={onClick}
       aria-pressed={liked}
       aria-label={liked ? 'Unlike' : 'Like'}
-      className={cn(
-        'inline-flex h-11 items-center justify-center gap-2 rounded-full border px-4 text-[14px] font-semibold tabular-nums transition-colors max-sm:flex-1 max-sm:px-2.5 sm:h-10',
-        liked ? 'border-[#f43f5e]/40 bg-[#f43f5e]/10 text-[#fb7185]' : 'border-line-2 text-fg hover:bg-white/[0.04]',
-      )}
+      className={cn(railAction(liked ? 'bare' : 'plain'), 'tabular-nums', liked && 'text-[#fb7185]')}
     >
       <m.span key={String(liked)} initial={{ scale: liked ? 0.5 : 1 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 12 }} className="grid">
         <Heart className={cn('size-[17px]', liked && 'fill-current')} strokeWidth={2} aria-hidden />

@@ -1,21 +1,19 @@
 /** Deleting a prompt or a skill for good: the button, and the question before it. Who may is for the server to say. */
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { railAction } from '@/components/detail/parts'
 import { buttonClass } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/components/ui/Toast'
 import type { ItemRef, PromptStatus } from '@/lib/api/types'
-import { cn } from '@/lib/cn'
 import { useDeleteItem } from '@/lib/hooks/mutations'
 
+/** In its page's rail, under its card on one's profile, or among the admin's controls. */
 const LOOKS = {
-  /** In a row of buttons. */
-  button: 'ghost',
-  /** Among the admin's controls. */
-  admin: 'outline',
-} as const
-
-const HOVER = 'hover:border-danger/40 hover:bg-danger/10 hover:text-danger-2'
+  rail: () => railAction('delete'),
+  button: (size: 'sm' | 'md') => buttonClass('delete', size),
+  admin: (size: 'sm' | 'md') => buttonClass('outlineDelete', size),
+}
 
 export function DeleteItemButton({
   item,
@@ -23,7 +21,6 @@ export function DeleteItemButton({
   look = 'button',
   size = 'md',
   onDeleted,
-  className,
 }: {
   item: ItemRef & { title: string }
   /** What isn't published is nowhere but in its creator's own list. */
@@ -32,7 +29,6 @@ export function DeleteItemButton({
   size?: 'sm' | 'md'
   /** It is gone: leave its page, or put the focus somewhere that is still there. */
   onDeleted?: () => void
-  className?: string
 }) {
   const { kind, id, title } = item
   const [asking, setAsking] = useState(false)
@@ -64,7 +60,7 @@ export function DeleteItemButton({
 
   return (
     <>
-      <button type="button" onClick={ask} aria-haspopup="dialog" aria-label={`Delete “${title}”`} className={buttonClass(LOOKS[look], size, cn(HOVER, className))}>
+      <button type="button" onClick={ask} aria-haspopup="dialog" aria-label={`Delete “${title}”`} className={LOOKS[look](size)}>
         <Trash2 className={size === 'sm' ? 'size-3.5' : 'size-4'} aria-hidden /> Delete
       </button>
       <ConfirmDialog

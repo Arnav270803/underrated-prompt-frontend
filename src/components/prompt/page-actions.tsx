@@ -1,6 +1,7 @@
 /** A page's own actions: sharing its link and (a prompt's) reporting it. (Like, save and copy: actions.tsx.) */
 import { Flag, Link2 } from 'lucide-react'
 import { useState } from 'react'
+import { railAction } from '@/components/detail/parts'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { inputClass } from '@/components/ui/Field'
@@ -28,7 +29,7 @@ export function ShareLinkButton({ path, title, text }: { path: string; title: st
         }
         if (await copyText(url)) toast({ title: 'Link copied', tone: 'info' })
       }}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-line-2 px-4 text-[14px] font-semibold text-fg transition-colors hover:bg-white/[0.04] max-sm:flex-1 max-sm:px-2.5 sm:h-10"
+      className={railAction()}
     >
       <Link2 className="size-[17px]" aria-hidden />
       Share
@@ -36,7 +37,6 @@ export function ShareLinkButton({ path, title, text }: { path: string; title: st
   )
 }
 
-/** On phones just the flag, so the row keeps to one line. */
 export function ReportButton({ prompt }: { prompt: Prompt }) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState(REPORT_REASONS[0] ?? '')
@@ -46,13 +46,9 @@ export function ReportButton({ prompt }: { prompt: Prompt }) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-full px-3 text-[13.5px] font-medium text-muted transition-colors hover:bg-white/[0.04] hover:text-fg max-sm:w-11 max-sm:border max-sm:border-line-2 max-sm:px-0 sm:h-10"
-      >
+      <button type="button" onClick={() => setOpen(true)} className={railAction('quiet')}>
         <Flag className="size-4" aria-hidden />
-        <span className="max-sm:sr-only">Report</span>
+        Report
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Report this prompt" description="Reports go to the moderator. Thanks for keeping the site useful.">
         <form

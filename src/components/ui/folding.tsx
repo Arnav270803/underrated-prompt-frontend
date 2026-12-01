@@ -3,7 +3,6 @@ import { ChevronDown } from 'lucide-react'
 import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { cn } from '@/lib/cn'
-import { Button } from './Button'
 
 /** A long text is this tall until someone asks for all of it... */
 const FOLDED = 430
@@ -61,15 +60,15 @@ export function FoldingText({ folding: { scroller, text, folded }, id, label, ch
         id={id}
         {...(folded && { role: 'group', 'aria-label': label, tabIndex: 0 })}
         style={folded ? { maxHeight: FOLDED } : undefined}
-        className={cn('-outline-offset-2', folded && 'overflow-y-auto pointer-coarse:overflow-hidden')}
+        className={cn('rounded-sm', folded && 'overflow-y-auto pr-2 pointer-coarse:overflow-hidden')}
       >
-        <div ref={text} className="whitespace-pre-wrap break-words px-5 pb-6 pt-5 font-mono text-[13.5px] leading-[1.8] text-fg-2 sm:px-6 sm:text-[14px]">
+        <div ref={text} className="whitespace-pre-wrap break-words pb-2 pt-1 font-mono text-[13.5px] leading-[1.8] text-fg-2 sm:text-[14px]">
           {children}
         </div>
         {/* The last line scrolls clear of the fade. */}
-        {folded && <div aria-hidden className="h-8" />}
+        {folded && <div aria-hidden className="h-16" />}
       </div>
-      {folded && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-linear-to-t from-card to-transparent" />}
+      {folded && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-ink to-transparent" />}
     </div>
   )
 }
@@ -77,10 +76,16 @@ export function FoldingText({ folding: { scroller, text, folded }, id, label, ch
 /** `label`: what it does while the text is folded ("Show the whole prompt"). */
 export function FoldButton({ folding: { expanded, toggle }, controls, label }: { folding: Folding; controls: string; label: string }) {
   return (
-    <Button variant="ghost" aria-expanded={expanded} aria-controls={controls} onClick={toggle} className="h-11 max-sm:w-full sm:ml-auto sm:h-10">
+    <button
+      type="button"
+      aria-expanded={expanded}
+      aria-controls={controls}
+      onClick={toggle}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-[14px] font-medium text-fg-2 transition-colors hover:text-fg"
+    >
       {expanded ? 'Show less' : label}
-      <ChevronDown className={cn('size-4 transition-transform duration-200', expanded && 'rotate-180')} aria-hidden />
-    </Button>
+      <ChevronDown className={cn('size-4 text-faint transition-transform duration-200', expanded && 'rotate-180')} aria-hidden />
+    </button>
   )
 }
 

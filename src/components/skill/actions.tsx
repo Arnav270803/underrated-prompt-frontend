@@ -11,10 +11,10 @@ const VARIANTS = {
   card: 'h-[29px] min-w-[104px] gap-[6px] rounded-full bg-pill px-[11px] text-[11.75px] text-fg hover:bg-pill-2',
   /** A box's main button. */
   primary: 'h-11 gap-2 rounded-[11px] bg-accent px-5 text-[15px] text-accent-ink hover:bg-accent-2',
-  /** The same, where it's the second thing to do. */
-  secondary: 'h-10 gap-2 rounded-[10px] bg-pill px-4 text-[14px] text-fg hover:bg-pill-2',
+  /** The same, where it's the second thing to do: words. */
+  text: 'min-h-11 gap-2 rounded-md text-[14px] text-fg hover:text-accent sm:min-h-10',
   /** In the corner of a command: just the sign. */
-  icon: 'size-9 rounded-[8px] text-muted hover:bg-white/[0.06] hover:text-fg',
+  icon: 'size-11 rounded-[8px] text-muted hover:bg-white/[0.06] hover:text-fg sm:size-10',
 } as const
 
 /** Copies something of a skill: a command that installs it, or all of it. Either way it was used. `done`: what to say then. */

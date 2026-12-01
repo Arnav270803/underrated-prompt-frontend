@@ -25,7 +25,12 @@ The tile and the glyph never change with the theme. The page and text colours ar
 `npm run brand` reads them from `src/index.css` for the link-preview image, and `npm test` checks every text colour's
 contrast.
 
-The wordmark is Inter Bold (the site's one font) as live text: `Wordmark` in `src/components/brand/Logo.tsx`.
+The wordmark is Inter Bold (the site's font) as live text: `Wordmark` in `src/components/brand/Logo.tsx`.
+
+A second font, **Instrument Serif**, is for the detail pages alone (their titles, section headings and numbers) and, as
+outlines, for the name on the loading screen (`index.html`). `make-serif.py` makes our file of it: Latin, without hinting,
+with a figure 1 that can't be taken for an l and a hyphen that isn't a dash. It is under the SIL Open Font License
+(`src/assets/fonts/OFL.txt`).
 
 ## Using it
 

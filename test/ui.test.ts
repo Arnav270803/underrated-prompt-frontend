@@ -101,7 +101,7 @@ describe("a prompt's page", () => {
     const item = pick({ credit: credit({ sourceUrl: `https://github.com/ann/things/blob/${COMMIT}/prompts/one.md`, changes: 'Word for word.' }) })
     const html = mainOf(await open(item))
     const text = textOf(html)
-    assert.ok(text.includes('Originally by @ann in ann/things on GitHub, MIT licence'), text)
+    assert.ok(text.includes('Originally by @ann · ann/things on GitHub · MIT licence'), text)
     assert.ok(text.includes('From prompts/one.md at 77d64de. Word for word.'), text)
     assert.ok(text.includes('Posted by Underrated Prompts @underrated'), text)
     assert.ok(text.includes('Permission is hereby granted <free of charge>.'), text)
@@ -316,12 +316,12 @@ describe("a skill's page", () => {
   it('credits its author and links the exact source', async () => {
     const html = mainOf(await open(item))
     const text = textOf(html)
-    assert.ok(text.includes('Originally by @ann in ann/things on GitHub, MIT licence'), text)
+    assert.ok(text.includes('Originally by @ann · ann/things on GitHub · MIT licence'), text)
     assert.ok(text.includes('From skills/one/SKILL.md at 77d64de. The whole file, word for word.'), text)
     const source = linksIn(html).filter((link) => link.href === item.credit!.sourceUrl)
     assert.deepEqual(
       source.map((link) => link.text),
-      ['ann/things', 'View the source', 'View the source'],
+      ['ann/things', 'skills/one/SKILL.md', 'View the source'],
     )
     assert.ok(source.every((link) => link.rel === 'noopener noreferrer'))
   })
@@ -338,7 +338,7 @@ describe("a skill's page", () => {
 
   it('a skill without a credit names who posted it', async () => {
     const html = mainOf(await open(skill({ credit: undefined, adminChoice: undefined })))
-    assert.match(textOf(html), /By @underrated/)
+    assert.match(textOf(html), /By Underrated Prompts @underrated/)
     assert.doesNotMatch(textOf(html.split('More skills')[0]!), /Originally by|Admin choice/)
   })
 

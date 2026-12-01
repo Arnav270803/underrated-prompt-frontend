@@ -2,7 +2,7 @@ import { LoaderCircle } from 'lucide-react'
 import type { ButtonHTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'
 
-type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'destroy'
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'delete' | 'outlineDelete' | 'destroy'
 type Size = 'sm' | 'md' | 'lg'
 
 const VARIANTS: Record<Variant, string> = {
@@ -11,6 +11,9 @@ const VARIANTS: Record<Variant, string> = {
   outline: 'border border-line-2 text-fg font-medium hover:bg-white/[0.04] hover:border-line-3',
   ghost: 'text-fg-2 font-medium hover:bg-white/[0.05] hover:text-fg',
   danger: 'bg-danger-surface text-danger-2 font-semibold hover:bg-danger-surface-2',
+  /** Quiet until it is about to be pressed. */
+  delete: 'text-muted font-medium hover:bg-danger/10 hover:text-danger-2',
+  outlineDelete: 'border border-line-2 text-fg-2 font-medium hover:border-danger/40 hover:bg-danger/10 hover:text-danger-2',
   /** The answer to "are you sure?", and nowhere else. */
   destroy: 'bg-destroy text-destroy-ink font-semibold hover:bg-destroy-2',
 }

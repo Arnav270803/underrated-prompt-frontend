@@ -75,7 +75,7 @@ export function PagePictures({ pictures, title, className }: { pictures: Picture
 /** The frame. What a picture leaves free beside it is filled with a blur of itself. */
 function Stage({ backdrop, children }: { backdrop: PromptImage; children: ReactNode }) {
   return (
-    <div className="relative grid place-items-center overflow-hidden rounded-[20px] border border-line bg-card-2">
+    <div className="relative grid place-items-center overflow-hidden rounded-[12px] border border-line bg-card-2">
       <img src={backdrop.thumbUrl ?? backdrop.url} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-40 blur-2xl" />
       {children}
     </div>

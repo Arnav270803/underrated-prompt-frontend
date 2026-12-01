@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { buttonClass } from '@/components/ui/Button'
+import { Part } from '@/components/detail/parts'
 import { inputClass } from '@/components/ui/Field'
 import { FoldButton, FoldingText, useFolding } from '@/components/ui/folding'
 import type { Prompt } from '@/lib/api/types'
@@ -17,7 +17,7 @@ import { HighlightedPrompt } from './bits'
 const blankColumns = (blanks: number) => (blanks === 1 ? '' : blanks === 2 || blanks === 4 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 md:grid-cols-3')
 
 /** The prompt, once: its text, the blanks to fill in, and what to do with it. */
-export function PromptBox({ prompt, className }: { prompt: Prompt; className?: string }) {
+export function PromptBox({ prompt, first }: { prompt: Prompt; first?: boolean }) {
   const [values, setValues] = useState<Record<string, string>>({})
   const filled = useMemo(() => fillVariables(prompt.body, values), [prompt.body, values])
   const openIn = OPEN_IN.filter((target) => target.matches.some((tool) => prompt.tools.includes(tool)))
@@ -28,28 +28,23 @@ export function PromptBox({ prompt, className }: { prompt: Prompt; className?: s
   const { long, expanded } = folding
 
   return (
-    <section ref={folding.box} aria-labelledby="the-prompt" className={cn('scroll-mt-[122px] overflow-clip rounded-[20px] border border-line bg-card lg:scroll-mt-[82px]', className)}>
-      <div
-        className={cn(
-          'flex items-center justify-between gap-3 border-b border-line bg-card py-3.5 pl-5 pr-3.5 sm:py-4 sm:pl-6 sm:pr-4',
-          // All of a long one: the button to copy it comes along, under the top bar.
-          expanded && 'lg:sticky lg:top-[66px] lg:z-10',
-        )}
-      >
-        <div className="min-w-0">
-          <h2 id="the-prompt" className="text-[17px] font-semibold tracking-[-0.01em] text-fg">
-            The prompt
-          </h2>
-          <p className="mt-0.5 text-[12.5px] tabular-nums text-faint">
-            {formatNumber(prompt.body.length)} characters
-            {blanks > 0 && <span className="max-sm:hidden">{` · ${blanks} ${blanks === 1 ? 'blank' : 'blanks'}`}</span>}
-          </p>
-        </div>
-        <CopyPromptButton prompt={prompt} text={filled} variant="primary" />
-      </div>
-
+    <Part
+      id="the-prompt"
+      title="The prompt"
+      note={
+        <>
+          {formatNumber(prompt.body.length)} characters
+          {blanks > 0 && <span className="max-sm:hidden">{` · ${blanks} ${blanks === 1 ? 'blank' : 'blanks'}`}</span>}
+        </>
+      }
+      action={<CopyPromptButton prompt={prompt} text={filled} variant="primary" />}
+      box={folding.box}
+      // All of a long one: the button to copy it comes along, under the top bar.
+      stuck={expanded}
+      first={first}
+    >
       {blanks > 0 && (
-        <div className="border-b border-line bg-white/[0.015] px-5 pb-5 pt-4 sm:px-6">
+        <div className="mt-4 border-y border-line pb-5 pt-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-[13px] font-semibold text-fg-2">Fill in the blanks</p>
             {hasValues && (
@@ -75,12 +70,15 @@ export function PromptBox({ prompt, className }: { prompt: Prompt; className?: s
         </div>
       )}
 
-      <FoldingText folding={folding} id="the-prompt-text" label="Text of the prompt">
-        <HighlightedPrompt body={prompt.body} values={values} headings />
-      </FoldingText>
+      <div className="mt-4">
+        <FoldingText folding={folding} id="the-prompt-text" label="Text of the prompt">
+          <HighlightedPrompt body={prompt.body} values={values} headings />
+        </FoldingText>
+      </div>
+      {long && <FoldButton folding={folding} controls="the-prompt-text" label="Show the whole prompt" />}
 
-      {(openIn.length > 0 || long) && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-line p-3.5 sm:px-4">
+      {openIn.length > 0 && (
+        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-line pt-3">
           {openIn.map((target) => (
             <a
               key={target.id}
@@ -91,15 +89,14 @@ export function PromptBox({ prompt, className }: { prompt: Prompt; className?: s
                 recordUsed(prompt.id)
                 notePrompt(prompt, 'used')
               }}
-              className={buttonClass('outline', 'md', 'h-11 max-sm:flex-1 max-sm:px-3 sm:h-10')}
+              className="group/link inline-flex min-h-11 items-center gap-1 text-[14px] font-medium text-fg-2 transition-colors hover:text-fg sm:min-h-10"
             >
               Open in {target.label}
-              <ArrowUpRight className="size-4 text-muted" aria-hidden />
+              <ArrowUpRight className="size-4 text-faint transition-[color,transform] group-hover/link:-translate-y-px group-hover/link:translate-x-px group-hover/link:text-accent" aria-hidden />
             </a>
           ))}
-          {long && <FoldButton folding={folding} controls="the-prompt-text" label="Show the whole prompt" />}
         </div>
       )}
-    </section>
+    </Part>
   )
 }

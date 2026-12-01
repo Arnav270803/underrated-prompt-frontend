@@ -72,7 +72,11 @@ const unescaped = (text: string) =>
 
 /** What there is to read, in order, with single spaces. (Not the window's title.) */
 export function textOf(html: string): string {
-  const text = html.replace(/<(script|style|title)\b.*?<\/\1>/gs, ' ').replace(/<[^>]+>/g, ' ')
+  const text = html
+    .replace(/<(script|style|title)\b.*?<\/\1>/gs, ' ')
+    // (Where a word may break is not where it ends.)
+    .replace(/<wbr\b[^>]*>/g, '')
+    .replace(/<[^>]+>/g, ' ')
   return unescaped(text)
     .replace(/\s+/g, ' ')
     .replace(/ ([,.:”])/g, '$1')
