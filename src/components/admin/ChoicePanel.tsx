@@ -1,4 +1,4 @@
-import { Award, CloudOff, Search } from 'lucide-react'
+import { Award, CloudOff, Images, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
@@ -10,21 +10,24 @@ import type { CurationItem, ItemKind } from '@/lib/api/types'
 import { TYPE_BY_ID } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { useCuration } from '@/lib/hooks/queries'
+import { coverOf } from '@/lib/images'
 import { promptPath } from '@/lib/prompt-utils'
 import { skillPath } from '@/lib/skills'
 import { AdminChoiceButton, EditCreditButton, RemoveSkillButton } from './curation'
+import { ImagesButton } from './images'
 import { RemovePromptButton } from './moderation'
 
 type Shown = ItemKind | 'all'
 
 /**
  * Everything that is an Admin choice or has a credit; the search finds anything else that is published, to make it
- * one.
+ * one, or to change its images.
  */
 export function ChoicePanel() {
   const [typed, setTyped] = useState('')
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<Shown>('all')
+  const [bare, setBare] = useState(false)
   const { data, isPending, isError, isPlaceholderData, refetch } = useCuration(query)
 
   useEffect(() => {
@@ -32,7 +35,8 @@ export function ChoicePanel() {
     return () => window.clearTimeout(timer)
   }, [typed])
 
-  const items = (data ?? []).filter((item) => kind === 'all' || item.kind === kind)
+  const ofKind = (data ?? []).filter((item) => kind === 'all' || item.kind === kind)
+  const items = bare ? ofKind.filter((item) => !item.images?.length) : ofKind
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -67,6 +71,17 @@ export function ChoicePanel() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          aria-pressed={bare}
+          onClick={() => setBare(!bare)}
+          className={cn(
+            'h-10 rounded-full border px-4 text-[13px] font-semibold transition-colors',
+            bare ? 'border-accent bg-accent/[0.12] text-fg' : 'border-line-2 text-muted hover:text-fg',
+          )}
+        >
+          Without images
+        </button>
       </div>
 
       {isPending ? (
@@ -84,13 +99,20 @@ export function ChoicePanel() {
           Check your connection and try again.
         </EmptyState>
       ) : items.length === 0 ? (
-        <EmptyState icon={Award} title={query ? `Nothing published matches “${query}”` : 'No Admin choice yet'}>
-          {query ? 'Try part of a title, or its ID (the last 10 characters of its address).' : 'Search for something above and make it one.'}
-        </EmptyState>
+        bare && ofKind.length > 0 ? (
+          <EmptyState icon={Images} title="All of these have images">
+            Search for something else, or show everything again.
+          </EmptyState>
+        ) : (
+          <EmptyState icon={Award} title={query ? `Nothing published matches “${query}”` : 'No Admin choice yet'}>
+            {query ? 'Try part of a title, or its ID (the last 10 characters of its address).' : 'Search for something above and make it one.'}
+          </EmptyState>
+        )
       ) : (
         <>
           <p role="status" className="px-1 pb-3 text-[13px] text-muted">
             {items.length} {query ? 'found' : 'picked or credited'}
+            {bare && ', without images'}
           </p>
           <ul className={cn('space-y-3 transition-opacity', isPlaceholderData && 'opacity-60')}>
             {items.map((item) => (
@@ -104,10 +126,20 @@ export function ChoicePanel() {
 }
 
 function Row({ item }: { item: CurationItem }) {
-  const { kind, id, title, type, author, adminChoice, credit } = item
+  const { kind, id, title, type, images = [], author, adminChoice, credit } = item
   const Icon = TYPE_BY_ID[type].icon
+  const cover = coverOf(images)
   return (
     <li className="rounded-2xl border border-line bg-card p-4 sm:flex sm:items-center sm:gap-5 sm:px-5">
+      {cover && (
+        <img
+          src={cover.thumbUrl ?? cover.url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="h-[58px] w-20 shrink-0 rounded-lg border border-line object-cover max-sm:mb-3"
+        />
+      )}
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-muted">
           <span className="inline-flex items-center gap-1.5">
@@ -128,6 +160,7 @@ function Row({ item }: { item: CurationItem }) {
       <div className="flex shrink-0 flex-wrap gap-2 max-sm:mt-3">
         <AdminChoiceButton item={{ kind, id, title }} on={adminChoice} size="sm" />
         <EditCreditButton item={{ kind, id, title }} credit={credit} size="sm" />
+        <ImagesButton item={{ kind, id, title }} count={images.length} size="sm" />
         {kind === 'prompt' ? (
           <RemovePromptButton promptId={id} title={title} size="sm" />
         ) : (

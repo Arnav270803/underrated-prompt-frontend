@@ -4,11 +4,13 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
 import { CardAuthor } from '@/components/credit/CardAuthor'
+import { MoreImages } from '@/components/images/MoreImages'
 import type { Prompt } from '@/lib/api/types'
 import { TYPE_BY_ID } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { qk } from '@/lib/hooks/keys'
 import { useShowStats } from '@/lib/hooks/local'
+import { moreThanOnCard } from '@/lib/images'
 import { useImpression } from '@/lib/impressions'
 import { type CardPreview, getPreview, promptPath } from '@/lib/prompt-utils'
 import { BookmarkButton, CopyPromptButton } from './actions'
@@ -50,8 +52,8 @@ const ROW_ABOVE: Partial<Record<CardPreview['kind'], { row: string; panel: strin
 }
 
 /**
- * The picture or text panel, with the rank and the badge. Both lie on a picture. A text panel has no room for a badge:
- * there they get a row of their own above it.
+ * The picture or text panel, with the rank and the badge. Both lie on a picture, and so does how many more there are. A
+ * text panel has no room for a badge: there they get a row of their own above it.
  */
 function Media({ prompt, rank, onActivate }: { prompt: Prompt; rank?: number; onActivate?: () => void }) {
   const { kind } = getPreview(prompt)
@@ -86,6 +88,7 @@ function Media({ prompt, rank, onActivate }: { prompt: Prompt; rank?: number; on
     <>
       {media}
       {row('absolute left-2.5 top-2.5', prompt.adminChoice && <AdminChoiceBadge variant="overlay" />)}
+      <MoreImages count={moreThanOnCard(prompt)} />
     </>
   )
 }

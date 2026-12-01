@@ -3,35 +3,65 @@ import { m } from 'motion/react'
 import { Link, useNavigate } from 'react-router'
 import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
 import { CardAuthor } from '@/components/credit/CardAuthor'
+import { MoreImages } from '@/components/images/MoreImages'
 import { CardStats } from '@/components/prompt/stats'
 import type { Skill } from '@/lib/api/types'
 import { TYPE_BY_ID } from '@/lib/catalog'
+import { cn } from '@/lib/cn'
 import { useShowStats } from '@/lib/hooks/local'
+import { coverOf } from '@/lib/images'
 import { useImpression } from '@/lib/impressions'
 import { firstLine, skillPath } from '@/lib/skills'
 import { CopySkillButton } from './actions'
 
 const preloadSkillPage = () => void import('@/pages/SkillPage')
 
-/** A skill in a grid: what it's called, what it does, and the command that installs it. */
-export function SkillCard({ skill, index = 0 }: { skill: Skill; index?: number }) {
+interface SkillCardProps {
+  skill: Skill
+  index?: number
+  /** In a preview (the share form, the review queue): nothing is clickable, and nothing is counted. */
+  inert?: boolean
+  /** Beside cards that have a picture: no taller than it would be without them. */
+  short?: boolean
+}
+
+/** A skill in a grid: what it made (if there is a picture of it), what it's called, what it does, what installs it. */
+export function SkillCard({ skill, index = 0, inert = false, short = false }: SkillCardProps) {
   const navigate = useNavigate()
   const { shown: statsShown } = useShowStats()
-  const ref = useImpression<HTMLElement>(skill.id)
+  const ref = useImpression<HTMLElement>(inert ? null : skill.id)
   const path = skillPath(skill)
   const { label, icon: Icon } = TYPE_BY_ID[skill.type]
   const command = skill.command ? firstLine(skill.command) : null
+  const cover = coverOf(skill.images)
+  const preload = inert ? undefined : preloadSkillPage
 
   return (
     <m.article
       ref={ref}
-      initial={{ opacity: 0, y: 10 }}
+      initial={inert ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: Math.min(index, 14) * 0.028 }}
-      onPointerEnter={preloadSkillPage}
-      onFocus={preloadSkillPage}
-      className="group relative flex flex-col overflow-hidden rounded-[10px] border border-line bg-card transition-colors duration-200 hover:border-line-3 has-[a.card-link:focus-visible]:ring-2 has-[a.card-link:focus-visible]:ring-accent"
+      onPointerEnter={preload}
+      onFocus={preload}
+      className={cn(
+        'group relative flex flex-col overflow-hidden rounded-[10px] border border-line bg-card transition-colors duration-200 hover:border-line-3 has-[a.card-link:focus-visible]:ring-2 has-[a.card-link:focus-visible]:ring-accent',
+        short && 'self-start',
+      )}
     >
+      {cover && (
+        <div className="relative aspect-[16/9] overflow-hidden border-b border-line bg-card-2">
+          <img
+            src={cover.thumbUrl ?? cover.url}
+            alt={cover.alt}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+          />
+          <MoreImages count={(skill.images?.length ?? 0) - 1} />
+        </div>
+      )}
       <div className="flex flex-1 flex-col px-[16px] pt-[14px]">
         <div className="flex min-h-[22px] items-center justify-between gap-2">
           <p className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-medium text-muted">
@@ -44,9 +74,13 @@ export function SkillCard({ skill, index = 0 }: { skill: Skill; index?: number }
           {skill.adminChoice && <AdminChoiceBadge />}
         </div>
         <h3 className="mt-3 truncate text-[17px] font-semibold leading-6 tracking-[-0.01em] text-fg">
-          <Link to={path} className="card-link outline-none after:absolute after:inset-0 after:content-['']" title={skill.name}>
-            {skill.name}
-          </Link>
+          {inert ? (
+            skill.name || 'your-skill'
+          ) : (
+            <Link to={path} className="card-link outline-none after:absolute after:inset-0 after:content-['']" title={skill.name}>
+              {skill.name}
+            </Link>
+          )}
         </h3>
         <p className="mb-4 mt-1 line-clamp-3 text-[13.5px] leading-[1.5] text-fg-2">{skill.whatItDoes}</p>
         <p className="mt-auto flex h-9 items-center gap-2 rounded-[8px] border border-line bg-inset px-2.5 text-[12px] text-muted">
@@ -63,35 +97,38 @@ export function SkillCard({ skill, index = 0 }: { skill: Skill; index?: number }
       </div>
       <div className="flex flex-col gap-[9px] px-[16px] pb-[11px] pt-[11px]">
         <div className="flex min-h-[30px] items-center justify-between gap-2">
-          <CardAuthor item={skill} />
+          <CardAuthor item={skill} inert={inert} />
           <div className="relative z-10 shrink-0">
             {skill.command ? (
-              <CopySkillButton skill={skill} text={skill.command} label="Copy install" done="Install command copied" />
+              <CopySkillButton skill={skill} text={skill.command} label="Copy install" done="Install command copied" disabled={inert} />
+            ) : inert ? (
+              <span className={HOW_TO}>How to install</span>
             ) : (
-              <Link
-                to={path}
-                className="inline-flex h-[29px] min-w-[104px] items-center justify-center rounded-full bg-pill px-[11px] text-[11.75px] font-semibold text-fg transition-colors hover:bg-pill-2"
-              >
+              <Link to={path} className={cn(HOW_TO, 'transition-colors hover:bg-pill-2')}>
                 How to install
               </Link>
             )}
           </div>
         </div>
-        {statsShown && <CardStats stats={skill.stats} onOpen={() => navigate(path)} />}
+        {statsShown && !inert && <CardStats stats={skill.stats} onOpen={() => navigate(path)} />}
       </div>
     </m.article>
   )
 }
 
+const HOW_TO = 'inline-flex h-[29px] min-w-[104px] items-center justify-center rounded-full bg-pill px-[11px] text-[11.75px] font-semibold text-fg'
+
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(290px,100%),1fr))] gap-x-[11px] gap-y-[15px]'
 /** Beside something else (a creator's pass), and in the column of a skill's page. */
 const NARROW_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(250px,100%),1fr))] gap-x-[11px] gap-y-[15px]'
 
+/** Cards in a row are as tall as the tallest, except that a picture on one leaves no gap in those without. */
 export function SkillGrid({ skills, narrow = false }: { skills: readonly Skill[]; narrow?: boolean }) {
+  const pictured = skills.some((skill) => coverOf(skill.images))
   return (
     <div className={narrow ? NARROW_GRID : GRID}>
       {skills.map((skill, i) => (
-        <SkillCard key={skill.id} skill={skill} index={i} />
+        <SkillCard key={skill.id} skill={skill} index={i} short={pictured && !coverOf(skill.images)} />
       ))}
     </div>
   )

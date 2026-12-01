@@ -2,6 +2,7 @@ import { ArrowRight, ArrowUpRight, Copy, Lightbulb, Play, SearchX, SlidersHorizo
 import { useEffect, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AdminChoiceButton, AdminStrip, EditCreditButton } from '@/components/admin/curation'
+import { ImagesButton } from '@/components/admin/images'
 import { RemovePromptButton } from '@/components/admin/moderation'
 import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
 import { CreditBox } from '@/components/credit/CreditBox'
@@ -132,11 +133,12 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
         <AdminStrip>
           <AdminChoiceButton item={item} on={prompt.adminChoice === true} />
           <EditCreditButton item={item} credit={credit} />
+          <ImagesButton item={item} count={prompt.images.length} />
           <RemovePromptButton promptId={prompt.id} title={prompt.title} onRemoved={() => navigate('/')} />
         </AdminStrip>
       )}
 
-      {pictures && <PagePictures pictures={pictures} className="mt-5" />}
+      {pictures && <PagePictures pictures={pictures} title={prompt.title} className="mt-5" />}
       <PromptBox prompt={prompt} className="mt-5" />
       <Extras prompt={prompt} />
       <More prompt={prompt} creator={page} creatorLoading={pageLoading} />

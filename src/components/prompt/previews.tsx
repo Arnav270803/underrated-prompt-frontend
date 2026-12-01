@@ -194,9 +194,9 @@ export function BeforeAfter({
       onKeyDown={onKeyDown}
       className="relative h-full w-full cursor-ew-resize touch-pan-y select-none overflow-hidden bg-black"
     >
-      <img src={page ? after.url : (after.thumbUrl ?? after.url)} alt={after.alt} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+      <img src={page ? after.url : (after.thumbUrl ?? after.url)} alt={after.alt} loading={page ? undefined : 'lazy'} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}>
-        <img src={page ? before.url : (before.thumbUrl ?? before.url)} alt={before.alt} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+        <img src={page ? before.url : (before.thumbUrl ?? before.url)} alt={before.alt} loading={page ? undefined : 'lazy'} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       </div>
       <div className="pointer-events-none absolute inset-y-0 w-[2px] -translate-x-1/2 bg-fg" style={{ left: `${position}%` }} />
       <div

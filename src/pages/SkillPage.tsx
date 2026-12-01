@@ -2,10 +2,12 @@ import { CloudOff, Languages, SearchX } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AdminStrip, AdminChoiceButton, EditCreditButton, RemoveSkillButton } from '@/components/admin/curation'
+import { ImagesButton } from '@/components/admin/images'
 import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
 import { CreditBox } from '@/components/credit/CreditBox'
 import { CardAuthor } from '@/components/credit/CardAuthor'
 import { TypeBadge } from '@/components/prompt/bits'
+import { PagePictures } from '@/components/prompt/PagePictures'
 import { ShareLinkButton } from '@/components/prompt/page-actions'
 import { PageStats, StatsToggle } from '@/components/prompt/stats'
 import { Caveats, InstallBox, SkillText } from '@/components/skill/boxes'
@@ -74,7 +76,7 @@ export default function SkillPage() {
 function Detail({ skill }: { skill: SkillDetail }) {
   const { isAdmin } = useIsAdmin()
   const navigate = useNavigate()
-  const { id, name, whatItDoes, credit, author } = skill
+  const { id, name, whatItDoes, images, credit, author } = skill
   const item = { kind: 'skill', id, title: name } as const
 
   return (
@@ -131,10 +133,12 @@ function Detail({ skill }: { skill: SkillDetail }) {
         <AdminStrip>
           <AdminChoiceButton item={item} on={skill.adminChoice === true} />
           <EditCreditButton item={item} credit={credit} />
+          <ImagesButton item={item} count={images?.length ?? 0} />
           <RemoveSkillButton skillId={id} name={name} onRemoved={() => navigate('/skills')} />
         </AdminStrip>
       )}
 
+      {images && images.length > 0 && <PagePictures pictures={{ kind: 'images', images }} title={name} className="mt-5" />}
       <Caveats caveats={skill.caveats} className="mt-5" />
       <InstallBox skill={skill} className="mt-5" />
       <SkillText skill={skill} className="mt-5" />

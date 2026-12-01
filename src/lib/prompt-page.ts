@@ -7,7 +7,8 @@ import type { CreatorPage, Prompt, PromptImage } from './api/types'
 import { getPreview } from './prompt-utils.ts'
 
 export type PagePictures =
-  | { kind: 'beforeAfter'; before: PromptImage; after: PromptImage }
+  /** A starting image and what became of it, to compare. `more`: the others, if there are any. */
+  | { kind: 'beforeAfter'; before: PromptImage; after: PromptImage; more?: PromptImage[] }
   | { kind: 'images'; images: PromptImage[] }
 
 /**
@@ -16,11 +17,17 @@ export type PagePictures =
  */
 export function pagePictures(prompt: Pick<Prompt, 'images' | 'sampleOutput' | 'body'>): PagePictures | null {
   const preview = getPreview(prompt)
-  if (preview.kind === 'beforeAfter') return preview
-  if (preview.kind !== 'image') return null
-  const results = prompt.images.filter((image) => image.role === 'result')
-  return { kind: 'images', images: results.length ? results : [preview.image] }
+  if (preview.kind === 'beforeAfter') {
+    const more = prompt.images.filter((image) => image !== preview.before && image !== preview.after)
+    return more.length ? { ...preview, more } : preview
+  }
+  // (All of them results, or all of them starting images.)
+  return preview.kind === 'image' ? { kind: 'images', images: prompt.images } : null
 }
+
+/** Every one of them, in the order they are looked through. */
+export const picturesOf = (pictures: PagePictures): PromptImage[] =>
+  pictures.kind === 'images' ? pictures.images : [pictures.before, pictures.after, ...(pictures.more ?? [])]
 
 /**
  * The creator's totals, in step with this prompt's numbers: your like or copy shows in both at once. That moves a number

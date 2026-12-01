@@ -7,13 +7,17 @@ import {
   type AvatarImage,
   type CurationChange,
   type CurationItem,
+  type DraftImage,
   type ItemKind,
+  type ItemRef,
   type MeResult,
   type ProfileInput,
   type Prompt,
   type PromptDraft,
+  type PromptImage,
   type PromptStats,
   type SkillDetail,
+  type SkillDraft,
 } from '../api/types'
 import { curated } from '../credit'
 import { recordUsed } from '../metrics'
@@ -180,17 +184,44 @@ export function useDeleteSubmission() {
   })
 }
 
+export function useSubmitSkill(editingId?: string) {
+  const queryClient = useQueryClient()
+  const { session } = useAuth()
+  return useMutation({
+    mutationFn: (draft: SkillDraft) => (editingId ? api.updateSkillSubmission(editingId, draft) : api.submitSkill(draft)),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: qk.mySkills(session?.userId) }),
+        queryClient.invalidateQueries({ queryKey: qk.queue }),
+      ]),
+  })
+}
+
+export function useDeleteSkillSubmission() {
+  const queryClient = useQueryClient()
+  const { session } = useAuth()
+  return useMutation({
+    mutationFn: (id: string) => api.deleteSkillSubmission(id),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: qk.mySkills(session?.userId) }),
+        queryClient.invalidateQueries({ queryKey: qk.queue }),
+        refreshPublicDataAfterPublish(queryClient),
+      ]),
+  })
+}
+
 /** Approve, or reject with an optional reason (the creator sees it when there is one). */
 export function useModerate() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, action, reason }: { id: string; action: 'approve' | 'reject'; reason?: string }) =>
-      action === 'approve' ? api.approve(id) : api.reject(id, reason?.trim() ?? ''),
-    onSuccess: (_result, { action }) =>
+    mutationFn: ({ kind, id, action, reason }: ItemRef & { action: 'approve' | 'reject'; reason?: string }) =>
+      action === 'approve' ? api.approve({ kind, id }) : api.reject({ kind, id }, reason?.trim() ?? ''),
+    onSuccess: (_result, { kind, action }) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.queue }),
-        queryClient.invalidateQueries({ queryKey: ['my-submissions'] }),
-        // A rejected prompt was never public: nothing on the site changes.
+        queryClient.invalidateQueries({ queryKey: kind === 'prompt' ? ['my-submissions'] : ['my-skills'] }),
+        // What was rejected was never public: nothing on the site changes.
         action === 'approve' ? refreshPublicDataAfterPublish(queryClient) : undefined,
       ]),
   })
@@ -228,6 +259,25 @@ export function useCurate() {
           const { adminChoice = false, credit = null } = curated({ adminChoice: item.adminChoice, credit: item.credit ?? undefined }, change)
           return { ...item, adminChoice, credit }
         }),
+      )
+      void refreshPublicDataAfterPublish(queryClient, kind === 'prompt' ? qk.prompt(id) : qk.skill(id))
+    },
+  })
+}
+
+/**
+ * Admin: the images of something published. Its own page shows them at once (new ones through private links, until
+ * they're out); the lists, and everyone else, once the publisher has run.
+ */
+export function useSetItemImages() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ kind, id, images, before }: ItemRef & { images: DraftImage[]; before: string[] }) => api.setItemImages({ kind, id }, images, before),
+    onSuccess: (now: PromptImage[], { kind, id }) => {
+      if (kind === 'prompt') queryClient.setQueryData<Prompt>(qk.prompt(id), (prev) => prev && { ...prev, images: now })
+      else queryClient.setQueryData<SkillDetail>(qk.skill(id), (prev) => prev && { ...prev, images: now.length ? now : undefined })
+      queryClient.setQueriesData<CurationItem[]>({ queryKey: ['admin-choice'] }, (list) =>
+        list?.map((item) => (item.kind === kind && item.id === id ? { ...item, images: now } : item)),
       )
       void refreshPublicDataAfterPublish(queryClient, kind === 'prompt' ? qk.prompt(id) : qk.skill(id))
     },

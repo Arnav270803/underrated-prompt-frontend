@@ -1,4 +1,4 @@
-import { Check, CircleCheck, Inbox, ShieldCheck, X } from 'lucide-react'
+import { Check, CircleCheck, Inbox, Layers, ShieldAlert, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
@@ -7,19 +7,23 @@ import { ChoicePanel } from '@/components/admin/ChoicePanel'
 import { BanButton } from '@/components/admin/moderation'
 import { ReportsPanel } from '@/components/admin/ReportsPanel'
 import { SignInPanel } from '@/components/auth/SignInPanel'
+import { ImageStrip } from '@/components/images/ImageStrip'
 import { HighlightedPrompt, ToolChip, TypeBadge } from '@/components/prompt/bits'
 import { PromptCard } from '@/components/prompt/PromptCard'
+import { SkillCard } from '@/components/skill/SkillCard'
 import { Button } from '@/components/ui/Button'
 import { inputClass } from '@/components/ui/Field'
 import { EmptyState, Page, PageHeader, Skeleton } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
-import type { QueueItem } from '@/lib/api/types'
+import type { QueueItem, SimilarPrompt, SkillSubmission, Submission } from '@/lib/api/types'
 import { REJECT_REASONS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { timeAgo } from '@/lib/format'
 import { useModerate } from '@/lib/hooks/mutations'
 import { useAdminQueue, useAdminReports, useIsAdmin } from '@/lib/hooks/queries'
 import { promptPath } from '@/lib/prompt-utils'
+
+const titleOf = (item: QueueItem) => (item.kind === 'prompt' ? item.submission.title : item.submission.name)
 
 export default function AdminPage() {
   const { session } = useAuth()
@@ -36,13 +40,13 @@ export default function AdminPage() {
 
   const approve = (item: QueueItem) =>
     moderate.mutate(
-      { id: item.submission.id, action: 'approve' },
+      { kind: item.kind, id: item.submission.id, action: 'approve' },
       {
         onSuccess: () =>
           toast({
             title: 'Approved',
             // The publisher puts it out on its next run (every minute); open lists refresh by themselves.
-            description: `“${item.submission.title}” goes live on All and in its category within a minute or two.`,
+            description: `“${titleOf(item)}” goes live ${item.kind === 'prompt' ? 'on All and in its category' : 'among the skills'} within a minute or two.`,
           }),
       },
     )
@@ -150,7 +154,7 @@ export default function AdminPage() {
               onCancelReject={() => setRejecting(null)}
               onReject={(reason) =>
                 moderate.mutate(
-                  { id: item.submission.id, action: 'reject', reason },
+                  { kind: item.kind, id: item.submission.id, action: 'reject', reason },
                   {
                     onSuccess: () => {
                       setRejecting(null)
@@ -190,14 +194,10 @@ interface QueueCardProps {
 }
 
 function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartReject, onCancelReject, onReject }: QueueCardProps) {
-  const { submission: s, similar } = item
+  const { submission: s } = item
   // Both optional: rejecting needs no reason.
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
-  const altTexts = s.images.map((image) => image.alt.trim()).filter(Boolean)
-  // Weak overlaps (shared everyday words) are noise; only flag real look-alikes.
-  const matches = similar.filter((m) => m.similarity >= 0.3)
-  const top = matches[0]
 
   return (
     <li
@@ -206,7 +206,7 @@ function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartR
     >
       <div className="flex flex-col gap-5 md:flex-row">
         <div className="w-full shrink-0 md:w-[277px]">
-          <PromptCard prompt={s} inert />
+          {item.kind === 'prompt' ? <PromptCard prompt={item.submission} inert /> : <SkillCard skill={item.submission} inert />}
           <p className="mt-2 text-[12.5px] text-muted">
             by @{s.author.handle} · submitted {timeAgo(s.createdAt)}
             {item.author && (
@@ -222,70 +222,10 @@ function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartR
         </div>
 
         <div className="min-w-0 flex-1 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <TypeBadge type={s.type} />
-            {s.tools.map((t) => (
-              <ToolChip key={t} tool={t} />
-            ))}
-            {s.tags.map((t) => (
-              <span key={t} className="text-[12.5px] text-muted">#{t}</span>
-            ))}
-          </div>
-          <div>
-            <p className="text-[17px] font-semibold">{s.title}</p>
-            <p className="mt-1 text-[14px] text-fg-2">{s.whatItDoes}</p>
-          </div>
-          <div className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-inset px-4 py-3 font-mono text-[13px] leading-relaxed text-fg-2">
-            <HighlightedPrompt body={s.body} />
-          </div>
-          {(s.tips || s.settings) && (
-            <p className="text-[13px] text-muted">
-              {s.tips && <>Tips: {s.tips} </>}
-              {s.settings && <span className="font-mono">{s.settings}</span>}
-            </p>
-          )}
-          {/* Everything else that goes public on approval, so nothing is published unseen. */}
-          {s.sampleOutput && (
-            <div>
-              <p className="text-[12.5px] font-semibold text-muted">Sample output</p>
-              <p className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-inset px-4 py-3 text-[13px] text-fg-2">
-                {s.sampleOutput}
-              </p>
-            </div>
-          )}
-          {s.videoUrl && (
-            <p className="break-all text-[13px] text-muted">
-              Video link:{' '}
-              <a href={s.videoUrl} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-fg-2 underline underline-offset-2">
-                {s.videoUrl}
-              </a>
-            </p>
-          )}
-          {altTexts.length > 0 && <p className="text-[13px] text-muted">Image descriptions: {altTexts.join(' · ')}</p>}
-
-          <div className={cn('rounded-xl px-4 py-3 text-[13.5px]', !top ? 'bg-success/10 text-success' : top.similarity > 0.6 ? 'bg-danger/10 text-danger-2' : 'bg-warning/10 text-warning')}>
-            {!top ? (
-              <span className="inline-flex items-center gap-2">
-                <CircleCheck className="size-4" aria-hidden /> Originality check: looks original
-                {similar[0] && ` (closest match is ${Math.round(similar[0].similarity * 100)}% similar)`}.
-              </span>
-            ) : (
-              <>
-                <p className="font-semibold">Originality check: similar prompts found</p>
-                <ul className="mt-1.5 space-y-1">
-                  {matches.map((m) => (
-                    <li key={m.prompt.id}>
-                      {Math.round(m.similarity * 100)}% similar to{' '}
-                      <Link to={promptPath(m.prompt)} target="_blank" className="font-semibold underline underline-offset-2">
-                        {m.prompt.title}
-                      </Link>{' '}
-                      by @{m.prompt.author.handle}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
+          {/* Everything that goes public on approval, so nothing is published unseen. */}
+          {item.kind === 'prompt' ? <PromptDetails submission={item.submission} /> : <SkillDetails submission={item.submission} />}
+          <ImageStrip images={s.images ?? []} title={titleOf(item)} />
+          {item.kind === 'prompt' && <Originality similar={item.similar} />}
 
           {rejecting ? (
             <form
@@ -337,5 +277,115 @@ function QueueCard({ item, active, busy, rejecting, onFocus, onApprove, onStartR
         </div>
       </div>
     </li>
+  )
+}
+
+/* ---------------------------------------------------------------- what is in a submission */
+
+const TEXT_BOX = 'overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-inset px-4 py-3 text-fg-2'
+
+function PromptDetails({ submission: s }: { submission: Submission }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <TypeBadge type={s.type} />
+        {s.tools.map((t) => (
+          <ToolChip key={t} tool={t} />
+        ))}
+        {s.tags.map((t) => (
+          <span key={t} className="text-[12.5px] text-muted">#{t}</span>
+        ))}
+      </div>
+      <div>
+        <p className="text-[17px] font-semibold">{s.title}</p>
+        <p className="mt-1 text-[14px] text-fg-2">{s.whatItDoes}</p>
+      </div>
+      <div className={cn(TEXT_BOX, 'max-h-48 font-mono text-[13px] leading-relaxed')}>
+        <HighlightedPrompt body={s.body} />
+      </div>
+      {(s.tips || s.settings) && (
+        <p className="text-[13px] text-muted">
+          {s.tips && <>Tips: {s.tips} </>}
+          {s.settings && <span className="font-mono">{s.settings}</span>}
+        </p>
+      )}
+      {s.sampleOutput && (
+        <div>
+          <p className="text-[12.5px] font-semibold text-muted">Sample output</p>
+          <p className={cn(TEXT_BOX, 'mt-1 max-h-32 text-[13px]')}>{s.sampleOutput}</p>
+        </div>
+      )}
+      {s.videoUrl && (
+        <p className="break-all text-[13px] text-muted">
+          Video link:{' '}
+          <a href={s.videoUrl} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-fg-2 underline underline-offset-2">
+            {s.videoUrl}
+          </a>
+        </p>
+      )}
+    </>
+  )
+}
+
+/** People's agents do what a skill says, and people run what installs it: the text and the command are there in full. */
+function SkillDetails({ submission: s }: { submission: SkillSubmission }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-line-2 px-2.5 py-1 text-[12.5px] font-semibold text-fg-2">
+          <Layers className="size-3.5 text-accent" aria-hidden />
+          Skill
+        </span>
+        <TypeBadge type={s.type} />
+      </div>
+      <div>
+        <p className="text-[17px] font-semibold">{s.name}</p>
+        <p className="mt-1 text-[14px] text-fg-2">{s.whatItDoes}</p>
+      </div>
+      <div className={cn(TEXT_BOX, 'max-h-72 font-mono text-[13px] leading-relaxed')}>{s.body}</div>
+      {s.install.map((step, i) => (
+        <div key={`${step.label}-${i}`}>
+          <p className="text-[12.5px] font-semibold text-muted">{step.label}</p>
+          {step.command && <p className={cn(TEXT_BOX, 'mt-1 font-mono text-[13px]')}>{step.command}</p>}
+          {step.text && <p className="mt-1 text-[13px] text-fg-2">{step.text}</p>}
+        </div>
+      ))}
+      {s.requirements && <p className="text-[13px] text-muted">Needs: {s.requirements}</p>}
+      <p className="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
+        <ShieldAlert className="mt-px size-4 shrink-0" aria-hidden />
+        Read all of it before you approve it: agents do what a skill says, and people run its command.
+      </p>
+    </>
+  )
+}
+
+function Originality({ similar }: { similar: SimilarPrompt[] }) {
+  // Weak overlaps (shared everyday words) are noise; only flag real look-alikes.
+  const matches = similar.filter((m) => m.similarity >= 0.3)
+  const top = matches[0]
+  return (
+    <div className={cn('rounded-xl px-4 py-3 text-[13.5px]', !top ? 'bg-success/10 text-success' : top.similarity > 0.6 ? 'bg-danger/10 text-danger-2' : 'bg-warning/10 text-warning')}>
+      {!top ? (
+        <span className="inline-flex items-center gap-2">
+          <CircleCheck className="size-4" aria-hidden /> Originality check: looks original
+          {similar[0] && ` (closest match is ${Math.round(similar[0].similarity * 100)}% similar)`}.
+        </span>
+      ) : (
+        <>
+          <p className="font-semibold">Originality check: similar prompts found</p>
+          <ul className="mt-1.5 space-y-1">
+            {matches.map((m) => (
+              <li key={m.prompt.id}>
+                {Math.round(m.similarity * 100)}% similar to{' '}
+                <Link to={promptPath(m.prompt)} target="_blank" className="font-semibold underline underline-offset-2">
+                  {m.prompt.title}
+                </Link>{' '}
+                by @{m.prompt.author.handle}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   )
 }

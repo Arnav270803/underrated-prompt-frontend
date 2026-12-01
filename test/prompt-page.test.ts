@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import type { ImageRole, Prompt, PromptImage } from '../src/lib/api/types.ts'
-import { MORE_LIMIT, moreLists, others, pagePictures, totalsNow } from '../src/lib/prompt-page.ts'
+import { MORE_LIMIT, moreLists, others, pagePictures, picturesOf, totalsNow } from '../src/lib/prompt-page.ts'
 import { summarize } from '../src/lib/creator.ts'
 import { splitByVariables, splitForReading } from '../src/lib/prompt-utils.ts'
 import { ids, prompt } from './support/prompts.ts'
@@ -43,9 +43,20 @@ describe('its pictures', () => {
     assert.deepEqual(pagePictures(withImages(...images)), { kind: 'images', images })
   })
 
-  it('a starting image only: that one', () => {
-    const input = picture('/input.webp', 'input')
-    assert.deepEqual(pagePictures(withImages(input, picture('/other.webp', 'input'))), { kind: 'images', images: [input] })
+  it('starting images only: all of them', () => {
+    const inputs = [picture('/input.webp', 'input'), picture('/other.webp', 'input')]
+    assert.deepEqual(pagePictures(withImages(...inputs)), { kind: 'images', images: inputs })
+    assert.deepEqual(pagePictures(withImages(inputs[0]!)), { kind: 'images', images: [inputs[0]] })
+  })
+
+  it('before and after, and more: none of them is left out', () => {
+    const [before, after] = [picture('/before.webp', 'input'), picture('/after.webp')]
+    const others = [picture('/2.webp'), picture('/another-start.webp', 'input')]
+    const pictures = pagePictures(withImages(after, others[0]!, before, others[1]!))
+    assert.deepEqual(pictures, { kind: 'beforeAfter', before, after, more: others })
+    assert.deepEqual(picturesOf(pictures!), [before, after, ...others])
+    assert.deepEqual(picturesOf({ kind: 'beforeAfter', before, after }), [before, after])
+    assert.deepEqual(picturesOf({ kind: 'images', images: others }), others)
   })
 
   it('a sample output beside pictures changes nothing: it has its own section', () => {

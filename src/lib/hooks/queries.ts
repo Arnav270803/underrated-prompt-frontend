@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthProvider'
 import { api } from '../api'
-import type { FeedScope, SortKey, TrendWindow } from '../api/types'
+import type { FeedScope, ItemRef, SortKey, TrendWindow } from '../api/types'
 import { freshestStats } from '../presence'
 import { qk } from './keys'
 
@@ -81,6 +81,20 @@ export function useMySubmissions() {
     queryFn: () => api.getMySubmissions(),
     enabled: Boolean(session),
   })
+}
+
+export function useMySkills() {
+  const { session } = useAuth()
+  return useQuery({
+    queryKey: qk.mySkills(session?.userId),
+    queryFn: () => api.getMySkills(),
+    enabled: Boolean(session),
+  })
+}
+
+/** The images of something published, for the admin's editor: read anew each time it opens. */
+export function useItemImages(item: ItemRef) {
+  return useQuery({ queryKey: qk.itemImages(item), queryFn: () => api.getItemImages(item), staleTime: 0, gcTime: 0, refetchOnWindowFocus: false })
 }
 
 export function useAdminQueue(enabled: boolean) {

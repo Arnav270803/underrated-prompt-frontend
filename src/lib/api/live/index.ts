@@ -10,9 +10,12 @@ import {
   type CurationResponse,
   FILE_PATHS,
   type FeedFile,
+  type ItemImagesResponse,
+  type MySkillsResponse,
   type PresignedPost,
   type PromptDetail,
   type PromptFile,
+  type PublicImage,
   type QueueResponse,
   type ReportsResponse,
   type SearchIndexFile,
@@ -20,6 +23,7 @@ import {
   type SkillCard,
   type SkillDetail as ServerSkillDetail,
   type SkillFile,
+  type SkillSubmission as ServerSkillSubmission,
   type SkillsFile,
   type Submission as ServerSubmission,
   type TrendingFile,
@@ -34,13 +38,16 @@ import {
   type CreatorProfile,
   type CurationChange,
   type CurationItem,
+  type DraftImage,
   type FeedPage,
   type FeedScope,
-  type ItemKind,
+  type ImageFiles,
+  type ItemRef,
   type MeResult,
   type ProfileInput,
   type Prompt,
   type PromptDraft,
+  type PromptImage,
   type PromptStats,
   type QueueItem,
   type RankedPrompt,
@@ -49,6 +56,8 @@ import {
   type SiteStats,
   type Skill,
   type SkillDetail,
+  type SkillDraft,
+  type SkillSubmission,
   type SortKey,
   type Submission,
   type TrendWindow,
@@ -58,6 +67,16 @@ import { beacon, call, forgetFiles, readFile } from './http'
 import { addPending, loadSkillStats, loadStats, skillStatsFor, statsFor } from './stats'
 
 /* ---------------------------------------------------------------- mapping */
+
+const toImage = ({ id, url, thumbUrl, width, height, role, alt }: PublicImage): PromptImage => ({
+  id,
+  url,
+  thumbUrl,
+  width,
+  height,
+  role,
+  alt,
+})
 
 function toPrompt(card: Card | PromptDetail): Prompt {
   const detail = card as Partial<PromptDetail>
@@ -71,15 +90,7 @@ function toPrompt(card: Card | PromptDetail): Prompt {
     variables: card.variables,
     tools: card.tools,
     tags: card.tags,
-    images: card.images.map((i) => ({
-      id: i.id,
-      url: i.url,
-      thumbUrl: i.thumbUrl,
-      width: i.width,
-      height: i.height,
-      role: i.role,
-      alt: i.alt,
-    })),
+    images: card.images.map(toImage),
     sampleOutput: card.sampleOutput,
     tips: detail.tips,
     settings: detail.settings,
@@ -107,15 +118,7 @@ function toSubmission(s: ServerSubmission): Submission {
     variables: s.variables,
     tools: s.tools,
     tags: s.tags,
-    images: s.images.map((i) => ({
-      id: i.id,
-      url: i.url,
-      thumbUrl: i.thumbUrl,
-      width: i.width,
-      height: i.height,
-      role: i.role,
-      alt: i.alt,
-    })),
+    images: s.images.map(toImage),
     sampleOutput: s.sampleOutput,
     tips: s.tips,
     settings: s.settings,
@@ -130,6 +133,15 @@ function toSubmission(s: ServerSubmission): Submission {
     removedReason: s.removedReason ?? undefined,
     createdAt: s.createdAt,
     updatedAt: s.updatedAt,
+  }
+}
+
+function toSkillSubmission(s: ServerSkillSubmission): SkillSubmission {
+  return {
+    ...s,
+    publishedAt: s.publishedAt ?? s.updatedAt,
+    rejectReason: s.rejectReason ?? undefined,
+    removedReason: s.removedReason ?? undefined,
   }
 }
 
@@ -151,18 +163,53 @@ async function postFile(target: PresignedPost, file: Blob) {
   if (!response.ok) throw new ApiError("An image didn't upload. Remove it, add it again and retry.", response.status)
 }
 
-async function uploadImage(files: { full: Blob; thumb: Blob; contentType: string }): Promise<string> {
-  const slot = await call<UploadSlotResponse>('POST', '/uploads', { auth: true, body: { contentType: files.contentType } })
+/** Where an upload's forms come from: a creator's own, or the admin's for something that is published. */
+type UploadPath = '/uploads' | '/admin/uploads'
+
+async function uploadImage(path: UploadPath, files: ImageFiles): Promise<string> {
+  const slot = await call<UploadSlotResponse>('POST', path, { auth: true, body: { contentType: files.contentType } })
   await Promise.all([postFile(slot.full, files.full), postFile(slot.thumb, files.thumb)])
   return slot.uploadId
 }
 
-async function toRequest(draft: PromptDraft) {
-  const images: Array<{ uploadId?: string; imageId?: string; role: string; alt: string }> = []
-  for (const image of draft.images) {
-    if (image.serverId) images.push({ imageId: image.serverId, role: image.role, alt: image.alt })
-    else if (image.files) images.push({ uploadId: await uploadImage(image.files), role: image.role, alt: image.alt })
+/**
+ * What has been uploaded already. A form that is sent again (the server had something to say about another field) doesn't
+ * send its images again: each would count towards the upload limit.
+ */
+const uploaded = new WeakMap<ImageFiles, Promise<string>>()
+
+function uploadOnce(path: UploadPath, files: ImageFiles): Promise<string> {
+  let upload = uploaded.get(files)
+  if (!upload) {
+    upload = uploadImage(path, files)
+    uploaded.set(files, upload)
+    upload.catch(() => uploaded.delete(files))
   }
+  return upload
+}
+
+/** Uploads the new ones, and sends all of them with `send`, in their order. */
+async function withImages<T>(
+  path: UploadPath,
+  images: DraftImage[],
+  send: (images: Array<{ uploadId?: string; imageId?: string; role: string; alt: string }>) => Promise<T>,
+): Promise<T> {
+  const given = images.filter((image) => image.serverId || image.files)
+  const request = await Promise.all(
+    given.map(async ({ serverId, files, role, alt }) =>
+      serverId ? { imageId: serverId, role, alt } : { uploadId: await uploadOnce(path, files!), role, alt },
+    ),
+  )
+  try {
+    return await send(request)
+  } catch (error) {
+    // The server didn't like one of them: whatever it was, it isn't tried a second time.
+    if (error instanceof ApiError && error.fields?.images) for (const { files } of given) if (files) uploaded.delete(files)
+    throw error
+  }
+}
+
+function toRequest(draft: PromptDraft, images: object[]) {
   return {
     title: draft.title,
     body: draft.body,
@@ -325,13 +372,15 @@ export const liveApi = {
   },
 
   async submitPrompt(draft: PromptDraft): Promise<Submission> {
-    const body = await toRequest(draft)
-    return toSubmission(await call<ServerSubmission>('POST', '/prompts', { auth: true, body }))
+    return withImages('/uploads', draft.images, async (images) =>
+      toSubmission(await call<ServerSubmission>('POST', '/prompts', { auth: true, body: toRequest(draft, images) })),
+    )
   },
 
   async updateSubmission(id: string, draft: PromptDraft): Promise<Submission> {
-    const body = await toRequest(draft)
-    return toSubmission(await call<ServerSubmission>('PATCH', `/prompts/${id}`, { auth: true, body }))
+    return withImages('/uploads', draft.images, async (images) =>
+      toSubmission(await call<ServerSubmission>('PATCH', `/prompts/${id}`, { auth: true, body: toRequest(draft, images) })),
+    )
   },
 
   async deleteSubmission(id: string): Promise<void> {
@@ -344,25 +393,54 @@ export const liveApi = {
     return items.map(toSubmission)
   },
 
-  /* ---- admin ---- */
-
-  async getQueue(): Promise<QueueItem[]> {
-    const { items } = await call<QueueResponse>('GET', '/admin/queue', { auth: true })
-    await loadStats()
-    return items.map((item) => ({
-      submission: toSubmission(item.submission),
-      similar: item.similar.map((m) => ({ prompt: toPrompt(m.prompt), similarity: m.similarity })),
-      author: item.author,
-    }))
+  async submitSkill(draft: SkillDraft): Promise<SkillSubmission> {
+    return withImages('/uploads', draft.images, async (images) =>
+      toSkillSubmission(await call<ServerSkillSubmission>('POST', '/skills', { auth: true, body: { ...draft, images } })),
+    )
   },
 
-  async approve(id: string): Promise<void> {
-    await call('POST', `/admin/prompts/${id}/approve`, { auth: true })
+  async updateSkillSubmission(id: string, draft: SkillDraft): Promise<SkillSubmission> {
+    return withImages('/uploads', draft.images, async (images) =>
+      toSkillSubmission(await call<ServerSkillSubmission>('PATCH', `/skills/${id}`, { auth: true, body: { ...draft, images } })),
+    )
+  },
+
+  async deleteSkillSubmission(id: string): Promise<void> {
+    await call('DELETE', `/skills/${id}`, { auth: true })
     forgetFiles()
   },
 
-  async reject(id: string, reason: string): Promise<void> {
-    await call('POST', `/admin/prompts/${id}/reject`, { auth: true, body: { reason } })
+  async getMySkills(): Promise<SkillSubmission[]> {
+    const { items } = await call<MySkillsResponse>('GET', '/me/skills', { auth: true })
+    return items.map(toSkillSubmission)
+  },
+
+  /* ---- admin ---- */
+
+  async getQueue(): Promise<QueueItem[]> {
+    const { items, skills } = await call<QueueResponse>('GET', '/admin/queue', { auth: true })
+    await loadStats()
+    const queue: QueueItem[] = [
+      ...items.map((item) => ({
+        kind: 'prompt' as const,
+        submission: toSubmission(item.submission),
+        similar: item.similar.map((m) => ({ prompt: toPrompt(m.prompt), similarity: m.similarity })),
+        author: item.author,
+      })),
+      // (A backend from before skills could be shared has none.)
+      ...(skills ?? []).map((item) => ({ kind: 'skill' as const, submission: toSkillSubmission(item.submission), author: item.author })),
+    ]
+    return queue.sort((a, b) => Date.parse(a.submission.updatedAt) - Date.parse(b.submission.updatedAt))
+  },
+
+  /** POST /api/admin/prompts/:id/approve or /api/admin/skills/:id/approve */
+  async approve({ kind, id }: ItemRef): Promise<void> {
+    await call('POST', `/admin/${kind}s/${id}/approve`, { auth: true })
+    forgetFiles()
+  },
+
+  async reject({ kind, id }: ItemRef, reason: string): Promise<void> {
+    await call('POST', `/admin/${kind}s/${id}/reject`, { auth: true, body: { reason } })
   },
 
   async remove(id: string, reason: string): Promise<void> {
@@ -400,9 +478,23 @@ export const liveApi = {
   },
 
   /** PATCH /api/admin/prompts/:id or /api/admin/skills/:id */
-  async curate({ kind, id }: { kind: ItemKind; id: string }, change: CurationChange): Promise<void> {
+  async curate({ kind, id }: ItemRef, change: CurationChange): Promise<void> {
     await call('PATCH', `/admin/${kind}s/${id}`, { auth: true, body: change })
     forgetFiles()
+  },
+
+  /** GET /api/admin/prompts/:id/images or /api/admin/skills/:id/images */
+  async getItemImages({ kind, id }: ItemRef): Promise<PromptImage[]> {
+    return (await call<ItemImagesResponse>('GET', `/admin/${kind}s/${id}/images`, { auth: true })).images.map(toImage)
+  },
+
+  /** PUT to the same: what is new is uploaded first, through forms of the admin's own. */
+  async setItemImages({ kind, id }: ItemRef, images: DraftImage[], before: string[]): Promise<PromptImage[]> {
+    const now = await withImages('/admin/uploads', images, (request) =>
+      call<ItemImagesResponse>('PUT', `/admin/${kind}s/${id}/images`, { auth: true, body: { images: request, before } }),
+    )
+    forgetFiles()
+    return now.images.map(toImage)
   },
 
   async removeSkill(id: string, reason: string): Promise<void> {

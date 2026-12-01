@@ -102,6 +102,8 @@ export interface Skill {
   name: string
   type: PromptType
   whatItDoes: string
+  /** What it made. Left out when it has none. */
+  images?: PromptImage[]
   /** The first thing to copy of its install instructions. */
   command?: string
   /** What it is written in, when that isn't English. */
@@ -187,13 +189,29 @@ export interface Submission extends Prompt {
   updatedAt: string
 }
 
+/** A skill of one's own, whatever its state. */
+export interface SkillSubmission extends SkillDetail {
+  status: PromptStatus
+  rejectReason?: string
+  removedReason?: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** What is uploaded of an image: its two sizes, made in the browser. */
+export interface ImageFiles {
+  full: Blob
+  thumb: Blob
+  contentType: string
+}
+
 export interface DraftImage extends PromptImage {
   id: string
   bytes: number
-  /** The server's ID for an image the submission already has (editing). */
+  /** The server's ID for an image that is there already (editing). */
   serverId?: string
-  /** A new image's two files, uploaded when the prompt is submitted (live backend). */
-  files?: { full: Blob; thumb: Blob; contentType: string }
+  /** A new image's two files, uploaded when the form is sent (live backend). */
+  files?: ImageFiles
 }
 
 export interface PromptDraft {
@@ -208,6 +226,18 @@ export interface PromptDraft {
   sampleOutput: string
   tips: string
   settings: string
+}
+
+export interface SkillDraft {
+  name: string
+  type: PromptType
+  whatItDoes: string
+  /** Its SKILL.md. */
+  body: string
+  /** What installs it. Without one, its page says how to do it by hand. */
+  command: string
+  requirements: string
+  images: DraftImage[]
 }
 
 export interface ProfileInput {
@@ -230,12 +260,18 @@ export interface SimilarPrompt {
   similarity: number
 }
 
-export interface QueueItem {
-  submission: Submission
-  similar: SimilarPrompt[]
-  /** About the author (live backend). */
-  author?: { handle: string; displayName: string; banned: boolean; approvedCount: number }
+/** About whoever shared it (live backend). */
+export interface QueueAuthor {
+  handle: string
+  displayName: string
+  banned: boolean
+  approvedCount: number
 }
+
+/** What waits for review, oldest first: prompts and skills. */
+export type QueueItem =
+  | { kind: 'prompt'; submission: Submission; similar: SimilarPrompt[]; author?: QueueAuthor }
+  | { kind: 'skill'; submission: SkillSubmission; author?: QueueAuthor }
 
 export interface ReportItem {
   id: string
@@ -262,10 +298,18 @@ export interface CurationItem {
   slug: string
   title: string
   type: PromptType
+  /** Those on the site. (None from a backend from before the admin could change them.) */
+  images?: PromptImage[]
   author: AuthorRef
   adminChoice: boolean
   credit: CreditDetail | null
   publishedAt: string
+}
+
+/** Something published, or waiting for review. */
+export interface ItemRef {
+  kind: ItemKind
+  id: string
 }
 
 /** A credit as the admin types it: "" is left out. */
@@ -323,9 +367,13 @@ export interface Api {
   updateSubmission(id: string, draft: PromptDraft): Promise<Submission>
   deleteSubmission(id: string): Promise<void>
   getMySubmissions(): Promise<Submission[]>
+  submitSkill(draft: SkillDraft): Promise<SkillSubmission>
+  updateSkillSubmission(id: string, draft: SkillDraft): Promise<SkillSubmission>
+  deleteSkillSubmission(id: string): Promise<void>
+  getMySkills(): Promise<SkillSubmission[]>
   getQueue(): Promise<QueueItem[]>
-  approve(id: string): Promise<void>
-  reject(id: string, reason: string): Promise<void>
+  approve(item: ItemRef): Promise<void>
+  reject(item: ItemRef, reason: string): Promise<void>
   remove(id: string, reason: string): Promise<void>
   getReports(): Promise<ReportItem[]>
   resolveReport(id: string, action: 'dismiss' | 'actioned'): Promise<void>
@@ -336,8 +384,12 @@ export interface Api {
   /** What the admin picked or credited, newest first; with a query, anything published whose title or ID has it. */
   getCuration(query: string): Promise<CurationItem[]>
   /** The Admin choice flag and the credit of something published. */
-  curate(item: { kind: ItemKind; id: string }, change: CurationChange): Promise<void>
+  curate(item: ItemRef, change: CurationChange): Promise<void>
   removeSkill(id: string, reason: string): Promise<void>
+  /** Every image of something published, those that aren't on the site yet as well. */
+  getItemImages(item: ItemRef): Promise<PromptImage[]>
+  /** All of them, in their order (what is left out is deleted). `before`: those it had; if it has others by now, it fails. */
+  setItemImages(item: ItemRef, images: DraftImage[], before: string[]): Promise<PromptImage[]>
 }
 
 export class ApiError extends Error {

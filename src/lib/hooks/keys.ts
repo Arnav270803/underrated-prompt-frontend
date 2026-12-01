@@ -1,4 +1,4 @@
-import type { FeedScope, SortKey, TrendWindow } from '../api/types'
+import type { FeedScope, ItemRef, SortKey, TrendWindow } from '../api/types'
 
 export const qk = {
   feed: (sort: SortKey, type: FeedScope) => ['feed', sort, type] as const,
@@ -14,10 +14,12 @@ export const qk = {
   creator: (handle: string) => ['creator', handle] as const,
   me: (userId: string | undefined) => ['me', userId] as const,
   mySubmissions: (userId: string | undefined) => ['my-submissions', userId] as const,
+  mySkills: (userId: string | undefined) => ['my-skills', userId] as const,
   queue: ['admin-queue'] as const,
   reports: ['admin-reports'] as const,
   avatars: ['admin-avatars'] as const,
   curation: (query: string) => ['admin-choice', query] as const,
+  itemImages: ({ kind, id }: ItemRef) => ['admin-images', kind, id] as const,
 }
 
 /** Everything that shows published prompts and skills; refreshed after an approval, a removal or the admin's pick. */

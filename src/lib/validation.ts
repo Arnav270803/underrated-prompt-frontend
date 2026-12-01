@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ImageFiles } from './api/types'
 import { LIMITS, PROMPT_TYPE_IDS } from './catalog'
 
 export function isHttpUrl(value: string): boolean {
@@ -32,13 +33,21 @@ const imageSchema = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   role: z.enum(['result', 'input']),
-  alt: z.string().max(200),
+  alt: z.string().trim().max(LIMITS.alt, `Keep descriptions of images under ${LIMITS.alt} characters`),
   bytes: z.number().int().nonnegative(),
   /** The server's ID for an image the submission already has (live backend). */
   serverId: z.string().optional(),
   /** A new image's two files, uploaded on submit (live backend; the server checks them). */
-  files: z.object({ full: z.instanceof(Blob), thumb: z.instanceof(Blob), contentType: z.string() }).optional(),
+  files: z.custom<ImageFiles>().optional(),
 })
+
+const images = z.array(imageSchema).max(LIMITS.images, `Up to ${LIMITS.images} images`)
+
+const whatItDoes = z
+  .string()
+  .trim()
+  .min(10, 'Describe the result in one short sentence')
+  .max(LIMITS.whatItDoes, `Keep it under ${LIMITS.whatItDoes} characters`)
 
 export const promptDraftSchema = z.object({
   title: z
@@ -52,17 +61,13 @@ export const promptDraftSchema = z.object({
     .min(20, 'The prompt needs at least 20 characters')
     .max(LIMITS.body, 'Prompts can be up to 8,000 characters'),
   type: z.enum(PROMPT_TYPE_IDS, { message: 'Pick what this prompt is for' }),
-  whatItDoes: z
-    .string()
-    .trim()
-    .min(10, 'Describe the result in one short sentence')
-    .max(LIMITS.whatItDoes, `Keep it under ${LIMITS.whatItDoes} characters`),
+  whatItDoes,
   tools: z
     .array(z.string())
     .min(1, 'Pick at least one tool it works with')
     .max(LIMITS.tools, `Pick up to ${LIMITS.tools} tools`),
   tags: z.array(z.string().regex(TAG_PATTERN, 'Tags use letters, numbers and dashes')).max(LIMITS.tags),
-  images: z.array(imageSchema).max(LIMITS.images, `Up to ${LIMITS.images} images`),
+  images,
   videoUrl: z
     .string()
     .trim()
@@ -70,6 +75,24 @@ export const promptDraftSchema = z.object({
   sampleOutput: z.string().trim().max(LIMITS.sampleOutput, 'Sample output can be up to 2,000 characters'),
   tips: z.string().trim().max(LIMITS.tips, `Tips can be up to ${LIMITS.tips} characters`),
   settings: z.string().trim().max(LIMITS.settings, 'Keep settings to one short line'),
+})
+
+export const skillDraftSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(LIMITS.skill.name.min, 'Give it a name of at least 3 characters')
+    .max(LIMITS.skill.name.max, `Keep the name under ${LIMITS.skill.name.max} characters`),
+  type: z.enum(PROMPT_TYPE_IDS, { message: 'Pick what this skill is for' }),
+  whatItDoes,
+  body: z
+    .string()
+    .trim()
+    .min(LIMITS.skill.body.min, 'The SKILL.md needs at least 20 characters')
+    .max(LIMITS.skill.body.max, 'A SKILL.md can be up to 16,000 characters'),
+  command: z.string().trim().max(LIMITS.skill.command, `Keep the command under ${LIMITS.skill.command} characters`),
+  requirements: z.string().trim().max(LIMITS.skill.requirements, `Keep it under ${LIMITS.skill.requirements} characters`),
+  images,
 })
 
 export type FieldErrors = Partial<Record<string, string>>

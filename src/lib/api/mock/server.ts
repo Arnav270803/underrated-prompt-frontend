@@ -13,12 +13,15 @@ import {
   type CreatorProfile,
   type CurationChange,
   type CurationItem,
+  type DraftImage,
   type FeedPage,
   type FeedScope,
   type ItemKind,
+  type ItemRef,
   type ProfileInput,
   type Prompt,
   type PromptDraft,
+  type PromptImage,
   type PromptStats,
   type QueueItem,
   type RankedPrompt,
@@ -28,6 +31,8 @@ import {
   type SiteStats,
   type Skill,
   type SkillDetail,
+  type SkillDraft,
+  type SkillSubmission,
   type SortKey,
   type Submission,
   type TrendWindow,
@@ -47,6 +52,8 @@ const PAGE_SIZE = 20
 
 const KEYS = {
   submissions: 'up:mock:submissions',
+  skills: 'up:mock:skills',
+  images: 'up:mock:images',
   profiles: 'up:mock:profiles',
   likes: 'up:mock:likes',
   copies: 'up:mock:copies',
@@ -90,17 +97,23 @@ function requireAdmin(): Session {
 interface StoredSubmission extends Submission {
   ownerId: string
 }
+interface StoredSkill extends SkillSubmission {
+  ownerId: string
+}
 interface StoredProfile extends CreatorProfile {
   ownerId: string
   avatarAt?: string
 }
 
-const loadSubmissions = () => readJSON<StoredSubmission[]>(KEYS.submissions, [])
-function saveSubmissions(list: StoredSubmission[]) {
-  if (!writeJSON(KEYS.submissions, list)) {
+function save(key: string, value: unknown) {
+  if (!writeJSON(key, value)) {
     throw new ApiError("This browser's demo storage is full. Delete a test submission and try again.", 507)
   }
 }
+const loadSubmissions = () => readJSON<StoredSubmission[]>(KEYS.submissions, [])
+const saveSubmissions = (list: StoredSubmission[]) => save(KEYS.submissions, list)
+const loadSkills = () => readJSON<StoredSkill[]>(KEYS.skills, [])
+const saveSkills = (list: StoredSkill[]) => save(KEYS.skills, list)
 const loadProfiles = () => readJSON<StoredProfile[]>(KEYS.profiles, [])
 const saveProfiles = (list: StoredProfile[]) => writeJSON(KEYS.profiles, list)
 const readSet = (key: string) => new Set(readJSON<string[]>(key, []))
@@ -120,12 +133,21 @@ function toPublicPrompt(stored: StoredSubmission): Prompt {
   return prompt
 }
 
+function toPublicSkill(stored: StoredSkill): SkillDetail {
+  const { ownerId: _o, status: _s, rejectReason: _r, createdAt: _c, updatedAt: _u, ...skill } = stored
+  return skill
+}
+
 /** What the admin changed in this browser: picks, and credits. */
 const loadCuration = () => readJSON<Record<string, CurationChange>>(KEYS.curation, {})
+
+/** And images, by the item's ID. */
+const loadImages = () => readJSON<Record<string, PromptImage[]>>(KEYS.images, {})
 
 /** Every published prompt with this browser's own likes, copies, uses and impressions added to the seed numbers. */
 function allPublished(): Prompt[] {
   const curation = loadCuration()
+  const images = loadImages()
   const likes = readSet(KEYS.likes)
   const copies = readSet(KEYS.copies)
   const seen = readSet(KEYS.seen)
@@ -135,6 +157,7 @@ function allPublished(): Prompt[] {
     .map(toPublicPrompt)
   return [...SEED_PROMPTS, ...fromUsers].map((p) => ({
     ...curated(p, curation[p.id] ?? {}),
+    images: images[p.id] ?? p.images,
     author: { ...p.author, avatarUrl: avatarOf(p.author.handle) },
     stats: {
       likes: p.stats.likes + (likes.has(p.id) ? 1 : 0),
@@ -148,12 +171,19 @@ function allPublished(): Prompt[] {
 /** The same for skills, most popular first. */
 function allSkills(): SkillDetail[] {
   const curation = loadCuration()
+  const images = loadImages()
   const removed = readSet(KEYS.removedSkills)
   const seen = readSet(KEYS.seen)
   const used = readSet(KEYS.used)
-  return SEED_SKILLS.filter(({ id }) => !removed.has(id))
+  const fromUsers = loadSkills()
+    .filter((s) => s.status === 'published')
+    .map(toPublicSkill)
+  return [...SEED_SKILLS, ...fromUsers]
+    .filter(({ id }) => !removed.has(id))
     .map((s) => ({
       ...curated(s, curation[s.id] ?? {}),
+      // (None is no list at all, as the real ones have it.)
+      images: (images[s.id] ?? s.images ?? []).length ? (images[s.id] ?? s.images) : undefined,
       stats: {
         impressions: s.stats.impressions + (seen.has(s.id) ? 1 : 0),
         used: s.stats.used + (used.has(s.id) ? 1 : 0),
@@ -168,6 +198,7 @@ const toCuration = (kind: ItemKind, title: string, item: Prompt | Skill): Curati
   slug: item.slug,
   title,
   type: item.type,
+  images: item.images ?? [],
   author: item.author,
   adminChoice: item.adminChoice === true,
   credit: item.credit ?? null,
@@ -300,6 +331,44 @@ function assertNotDuplicate(body: string, exceptId?: string) {
   if (duplicate) throw new ApiError(`This exact prompt is already on the site: “${duplicate.title}”.`, 409)
 }
 
+/** (Each keeps an ID, so the admin's editor can tell them apart.) */
+const toImages = (images: DraftImage[]): PromptImage[] =>
+  images.map(({ id, serverId, url, width, height, role, alt }) => ({ id: serverId ?? id, url, width, height, role, alt: alt.trim() }))
+
+/** As on the real backend: prompts and skills count together. */
+function assertMayShare(userId: string) {
+  const mine = [...loadSubmissions(), ...loadSkills()].filter((s) => s.ownerId === userId)
+  if (mine.filter((s) => s.status === 'pending').length >= LIMITS.pendingPerUser) {
+    throw new ApiError(`You already have ${LIMITS.pendingPerUser} submissions waiting for review. Please wait for those first.`, 429)
+  }
+  const dayAgo = Date.now() - 24 * 3_600_000
+  if (mine.filter((s) => Date.parse(s.createdAt) > dayAgo).length >= LIMITS.submissionsPerDay) {
+    throw new ApiError(`You can share up to ${LIMITS.submissionsPerDay} prompts and skills a day. Try again tomorrow.`, 429)
+  }
+}
+
+function assertNewSkill(body: string, exceptId?: string) {
+  const normalized = normalizeForDuplicateCheck(body)
+  const pending = loadSkills().filter((s) => s.status === 'pending')
+  const same = [...allSkills(), ...pending].find((s) => s.id !== exceptId && normalizeForDuplicateCheck(s.body) === normalized)
+  if (same) throw new ApiError(`This exact skill is already on the site: “${same.name}”.`, 409)
+}
+
+function applySkillDraft(target: StoredSkill, draft: SkillDraft) {
+  const command = draft.command.trim()
+  target.name = draft.name.trim()
+  target.slug = slugify(draft.name)
+  target.type = draft.type
+  target.whatItDoes = draft.whatItDoes.trim()
+  target.body = draft.body.trim()
+  target.command = command || undefined
+  target.install = command
+    ? [{ label: 'Install', command }]
+    : [{ label: 'By hand', text: `Save the SKILL.md below as ${target.slug}/SKILL.md in your agent’s skills folder.` }]
+  target.requirements = draft.requirements.trim() || undefined
+  target.images = draft.images.length ? toImages(draft.images) : undefined
+}
+
 function applyDraft(target: StoredSubmission, draft: PromptDraft) {
   target.title = draft.title.trim()
   target.slug = slugify(draft.title)
@@ -309,11 +378,30 @@ function applyDraft(target: StoredSubmission, draft: PromptDraft) {
   target.variables = extractVariables(target.body)
   target.tools = draft.tools
   target.tags = draft.tags
-  target.images = draft.images.map(({ url, width, height, role, alt }) => ({ url, width, height, role, alt }))
+  target.images = toImages(draft.images)
   target.videoUrl = draft.videoUrl.trim() || undefined
   target.sampleOutput = draft.sampleOutput.trim() || undefined
   target.tips = draft.tips.trim() || undefined
   target.settings = draft.settings.trim() || undefined
+}
+
+/** Changes something that waits for review. */
+function decide({ kind, id }: ItemRef, change: (stored: StoredSubmission | StoredSkill) => void) {
+  const prompts = loadSubmissions()
+  const skills = loadSkills()
+  const stored = (kind === 'prompt' ? prompts : skills).find((s) => s.id === id)
+  if (stored?.status !== 'pending') throw new ApiError(`That ${kind} is no longer waiting for review.`, 409)
+  change(stored)
+  stored.updatedAt = nowIso()
+  if (kind === 'prompt') saveSubmissions(prompts)
+  else saveSkills(skills)
+}
+
+/** The images of something published. (The seed's have no IDs: their address does.) */
+function imagesOf({ kind, id }: ItemRef): PromptImage[] {
+  const item = kind === 'prompt' ? allPublished().find((p) => p.id === id) : allSkills().find((s) => s.id === id)
+  if (!item) throw new ApiError(`That ${kind} isn’t published.`, 404)
+  return (item.images ?? []).map((image) => ({ ...image, id: image.id ?? image.url }))
 }
 
 /* ---------------------------------------------------------------- the API */
@@ -538,14 +626,7 @@ export const mockApi = {
     if (!profile) throw new ApiError('Create your profile first.', 403)
 
     const submissions = loadSubmissions()
-    const mine = submissions.filter((s) => s.ownerId === current.userId)
-    if (mine.filter((s) => s.status === 'pending').length >= LIMITS.pendingPerUser) {
-      throw new ApiError(`You already have ${LIMITS.pendingPerUser} prompts waiting for review. Please wait for those first.`, 429)
-    }
-    const dayAgo = Date.now() - 24 * 3_600_000
-    if (mine.filter((s) => Date.parse(s.createdAt) > dayAgo).length >= LIMITS.submissionsPerDay) {
-      throw new ApiError(`You can share up to ${LIMITS.submissionsPerDay} prompts a day. Try again tomorrow.`, 429)
-    }
+    assertMayShare(current.userId)
     assertNotDuplicate(draft.body)
 
     const time = nowIso()
@@ -609,6 +690,71 @@ export const mockApi = {
       .map(toSubmission)
   },
 
+  /** POST /api/skills */
+  async submitSkill(draft: SkillDraft): Promise<SkillSubmission> {
+    const current = requireSession()
+    await wait(350, 650)
+    const profile = myProfile(current)
+    if (!profile) throw new ApiError('Create your profile first.', 403)
+    assertMayShare(current.userId)
+    assertNewSkill(draft.body)
+    const time = nowIso()
+    const stored: StoredSkill = {
+      id: makeId(),
+      slug: '',
+      name: '',
+      type: draft.type,
+      whatItDoes: '',
+      body: '',
+      install: [],
+      caveats: [],
+      author: { handle: profile.handle, displayName: profile.displayName },
+      publishedAt: time,
+      stats: { impressions: 0, used: 0 },
+      status: 'pending',
+      createdAt: time,
+      updatedAt: time,
+      ownerId: current.userId,
+    }
+    applySkillDraft(stored, draft)
+    saveSkills([stored, ...loadSkills()])
+    return stripOwner(stored)
+  },
+
+  /** PATCH /api/skills/:id — only while pending or rejected; sends it back to review. */
+  async updateSkillSubmission(id: string, draft: SkillDraft): Promise<SkillSubmission> {
+    const current = requireSession()
+    await wait(300, 600)
+    const skills = loadSkills()
+    const stored = skills.find((s) => s.id === id && s.ownerId === current.userId)
+    if (!stored) throw new ApiError('That submission was not found.', 404)
+    if (stored.status !== 'pending' && stored.status !== 'rejected') throw new ApiError('Published skills can’t be edited.', 409)
+    assertNewSkill(draft.body, id)
+    applySkillDraft(stored, draft)
+    stored.status = 'pending'
+    stored.rejectReason = undefined
+    stored.updatedAt = nowIso()
+    saveSkills(skills)
+    return stripOwner(stored)
+  },
+
+  /** DELETE /api/skills/:id */
+  async deleteSkillSubmission(id: string): Promise<void> {
+    const current = requireSession()
+    await wait(200, 400)
+    saveSkills(loadSkills().filter((s) => !(s.id === id && s.ownerId === current.userId)))
+  },
+
+  /** GET /api/me/skills */
+  async getMySkills(): Promise<SkillSubmission[]> {
+    const current = requireSession()
+    await wait(100, 220)
+    return loadSkills()
+      .filter((s) => s.ownerId === current.userId)
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+      .map((s) => stripOwner(s))
+  },
+
   /* ---- admin ---- */
 
   /** GET /api/admin/queue — oldest first, with the originality check. */
@@ -616,44 +762,42 @@ export const mockApi = {
     requireAdmin()
     await wait(150, 300)
     const published = allPublished()
-    return loadSubmissions()
-      .filter((s) => s.status === 'pending')
-      .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))
-      .map((s) => ({
+    const queue: QueueItem[] = [
+      ...loadSubmissions().map((s) => ({
+        kind: 'prompt' as const,
         submission: toSubmission(s),
         similar: published
           .map((prompt) => ({ prompt, similarity: similarity(s.body, prompt.body) }))
           .filter((m) => m.similarity >= 0.12)
           .sort((a, b) => b.similarity - a.similarity)
           .slice(0, 3),
-      }))
+      })),
+      ...loadSkills().map((s) => ({ kind: 'skill' as const, submission: stripOwner(s) })),
+    ]
+    return queue
+      .filter(({ submission }) => submission.status === 'pending')
+      .sort((a, b) => Date.parse(a.submission.updatedAt) - Date.parse(b.submission.updatedAt))
   },
 
-  /** POST /api/admin/prompts/:id/approve */
-  async approve(id: string): Promise<void> {
+  /** POST /api/admin/prompts/:id/approve · /api/admin/skills/:id/approve */
+  async approve(item: ItemRef): Promise<void> {
     requireAdmin()
     await wait(200, 400)
-    const submissions = loadSubmissions()
-    const stored = submissions.find((s) => s.id === id)
-    if (!stored || stored.status !== 'pending') throw new ApiError('That prompt is no longer waiting for review.', 409)
-    stored.status = 'published'
-    stored.publishedAt = nowIso()
-    stored.updatedAt = stored.publishedAt
-    saveSubmissions(submissions)
+    decide(item, (stored) => {
+      stored.status = 'published'
+      stored.publishedAt = nowIso()
+    })
   },
 
-  /** POST /api/admin/prompts/:id/reject */
-  async reject(id: string, reason: string): Promise<void> {
+  /** POST /api/admin/prompts/:id/reject · /api/admin/skills/:id/reject */
+  async reject(item: ItemRef, reason: string): Promise<void> {
     requireAdmin()
     await wait(200, 400)
-    const submissions = loadSubmissions()
-    const stored = submissions.find((s) => s.id === id)
-    if (!stored || stored.status !== 'pending') throw new ApiError('That prompt is no longer waiting for review.', 409)
-    stored.status = 'rejected'
-    // Optional, as on the real backend.
-    stored.rejectReason = reason.trim() || undefined
-    stored.updatedAt = nowIso()
-    saveSubmissions(submissions)
+    decide(item, (stored) => {
+      stored.status = 'rejected'
+      // Optional, as on the real backend.
+      stored.rejectReason = reason.trim() || undefined
+    })
   },
 
   /** POST /api/admin/prompts/:id/remove. The demo can only remove prompts shared in this browser. */
@@ -748,8 +892,27 @@ export const mockApi = {
       .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
   },
 
+  /** GET /api/admin/prompts/:id/images · /api/admin/skills/:id/images */
+  async getItemImages(item: ItemRef): Promise<PromptImage[]> {
+    requireAdmin()
+    await wait(100, 220)
+    return imagesOf(item)
+  },
+
+  /** PUT /api/admin/prompts/:id/images · /api/admin/skills/:id/images */
+  async setItemImages(item: ItemRef, images: DraftImage[], before: string[]): Promise<PromptImage[]> {
+    requireAdmin()
+    await wait(200, 400)
+    if (images.length > LIMITS.images) throw new ApiError(`Up to ${LIMITS.images} images`, 400, 'validation')
+    if (imagesOf(item).map(({ id }) => id).join() !== before.join()) {
+      throw new ApiError('Its images were changed in the meantime. Have another look, then try again.', 409, 'conflict')
+    }
+    save(KEYS.images, { ...loadImages(), [item.id]: toImages(images) })
+    return imagesOf(item)
+  },
+
   /** PATCH /api/admin/prompts/:id · /api/admin/skills/:id */
-  async curate({ id }: { kind: ItemKind; id: string }, change: CurationChange): Promise<void> {
+  async curate({ id }: ItemRef, change: CurationChange): Promise<void> {
     requireAdmin()
     await wait(150, 300)
     const curation = loadCuration()

@@ -17,6 +17,7 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
+import { CONTENT_LIMITS } from '../contract/limits'
 import type { PromptType, SortKey, TrendWindow } from './api/types'
 
 export interface PromptTypeInfo {
@@ -127,7 +128,9 @@ export const LIMITS = {
   settings: 120,
   tags: 5,
   tools: 6,
-  images: 3,
+  images: CONTENT_LIMITS.images,
+  alt: CONTENT_LIMITS.alt,
+  skill: CONTENT_LIMITS.skill,
   bio: 160,
   links: 3,
   pendingPerUser: 3,

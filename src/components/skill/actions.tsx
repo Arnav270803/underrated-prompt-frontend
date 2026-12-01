@@ -24,12 +24,14 @@ export function CopySkillButton({
   label,
   done,
   variant = 'card',
+  disabled,
 }: {
   skill: Pick<Skill, 'id'>
   text: string
   label: string
   done: string
   variant?: keyof typeof VARIANTS
+  disabled?: boolean
 }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -55,10 +57,11 @@ export function CopySkillButton({
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-label={icon ? label : undefined}
       title={icon ? label : undefined}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.96]',
+        'inline-flex shrink-0 items-center justify-center font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.96] disabled:pointer-events-none',
         VARIANTS[variant],
       )}
     >

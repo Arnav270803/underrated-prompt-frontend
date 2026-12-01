@@ -80,6 +80,12 @@ Ask for the story in one sentence. Then draft six to ten shots, each with a fram
     install: [cli('storyboard-first')],
     days: 5,
     stats: [41, 780],
+    extra: {
+      images: [
+        { url: '/mock/aerial-coast.webp', width: 532, height: 368, role: 'result', alt: 'The first shot of a storyboard: a coast from above' },
+        { url: '/mock/golden-mountain.webp', width: 534, height: 384, role: 'result', alt: 'The last shot: a mountain in the evening sun' },
+      ],
+    },
   }),
   skill({
     id: 'Sk3Hd5Pm2x',

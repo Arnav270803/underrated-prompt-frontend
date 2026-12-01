@@ -9,14 +9,15 @@ import { CreatorPass, PassLayout, PassSkeleton } from '@/components/profile/Crea
 import { MiniThumb, StatusBadge } from '@/components/prompt/bits'
 import { NARROW_GRID, PromptCard, PromptGridSkeleton } from '@/components/prompt/PromptCard'
 import { StatsToggle } from '@/components/prompt/stats'
+import { SkillCard } from '@/components/skill/SkillCard'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
-import type { CreatorProfile, Submission } from '@/lib/api/types'
+import type { CreatorProfile, SkillSubmission, Submission } from '@/lib/api/types'
 import { summarize } from '@/lib/creator'
 import { timeAgo } from '@/lib/format'
-import { useDeleteSubmission } from '@/lib/hooks/mutations'
-import { useMe, useMySubmissions } from '@/lib/hooks/queries'
+import { useDeleteSkillSubmission, useDeleteSubmission } from '@/lib/hooks/mutations'
+import { useMe, useMySkills, useMySubmissions } from '@/lib/hooks/queries'
 
 export default function ProfilePage() {
   const { session } = useAuth()
@@ -53,6 +54,7 @@ export default function ProfilePage() {
 function OwnProfile({ profile, isAdmin }: { profile: CreatorProfile; isAdmin: boolean }) {
   const { signOut } = useAuth()
   const submissions = useMySubmissions()
+  const skills = useMySkills()
   const [params, setParams] = useSearchParams()
   const [choosingPhoto, setChoosingPhoto] = useState(false)
   const editing = params.get('tab') === 'edit'
@@ -60,6 +62,7 @@ function OwnProfile({ profile, isAdmin }: { profile: CreatorProfile; isAdmin: bo
   // The same rules as on the public pass, over your approved prompts as the server has them right now.
   const published = useMemo(() => (list ?? []).filter((s) => s.status === 'published'), [list])
   const summary = useMemo(() => summarize(published), [published])
+  const onSite = published.length > 0 || skills.data?.some((s) => s.status === 'published')
 
   const doneEditing = () => setParams({}, { replace: true })
   return (
@@ -78,7 +81,7 @@ function OwnProfile({ profile, isAdmin }: { profile: CreatorProfile; isAdmin: bo
                     <UserPen className="size-4" aria-hidden /> Edit profile
                   </Link>
                 )}
-                {published.length > 0 && (
+                {onSite && (
                   <Link to={`/u/${profile.handle}`} className={buttonClass('outline', 'sm')}>
                     <ExternalLink className="size-4" aria-hidden /> Public page
                   </Link>
@@ -128,7 +131,7 @@ function OwnProfile({ profile, isAdmin }: { profile: CreatorProfile; isAdmin: bo
             </>
           )
         ) : (
-          <OwnPrompts submissions={list} published={published} />
+          <OwnPrompts submissions={list} published={published} skills={skills.data ?? []} />
         )}
       </PassLayout>
       <AvatarDialog open={choosingPhoto} onClose={() => setChoosingPhoto(false)} profile={profile} />
@@ -136,9 +139,18 @@ function OwnProfile({ profile, isAdmin }: { profile: CreatorProfile; isAdmin: bo
   )
 }
 
-function OwnPrompts({ submissions, published }: { submissions: Submission[]; published: Submission[] }) {
-  const hidden = submissions.filter((s) => s.status !== 'published')
-  if (!submissions.length)
+/** What the rows and buttons below need to know of a prompt or a skill. */
+type OwnItem = { kind: 'prompt'; title: string; item: Submission } | { kind: 'skill'; title: string; item: SkillSubmission }
+
+const promptItem = (item: Submission): OwnItem => ({ kind: 'prompt', title: item.title, item })
+const skillItem = (item: SkillSubmission): OwnItem => ({ kind: 'skill', title: item.name, item })
+
+function OwnPrompts({ submissions, published, skills }: { submissions: Submission[]; published: Submission[]; skills: SkillSubmission[] }) {
+  const publishedSkills = skills.filter((s) => s.status === 'published')
+  const hidden = [...submissions.map(promptItem), ...skills.map(skillItem)]
+    .filter(({ item }) => item.status !== 'published')
+    .sort((a, b) => Date.parse(b.item.updatedAt) - Date.parse(a.item.updatedAt))
+  if (!submissions.length && !skills.length)
     return (
       <EmptyState
         icon={Sparkles}
@@ -149,7 +161,7 @@ function OwnPrompts({ submissions, published }: { submissions: Submission[]; pub
           </Link>
         }
       >
-        Every prompt is reviewed before it goes live. Until then it shows here, for you alone.
+        Everything is reviewed before it goes live. Until then it shows here, for you alone.
       </EmptyState>
     )
 
@@ -166,8 +178,8 @@ function OwnPrompts({ submissions, published }: { submissions: Submission[]; pub
             </p>
           </div>
           <ul className="space-y-3">
-            {hidden.map((s) => (
-              <HiddenRow key={s.id} submission={s} />
+            {hidden.map((own) => (
+              <HiddenRow key={own.item.id} own={own} />
             ))}
           </ul>
         </section>
@@ -186,7 +198,7 @@ function OwnPrompts({ submissions, published }: { submissions: Submission[]; pub
               <li key={s.id}>
                 <PromptCard prompt={s} index={i} />
                 <div className="mt-1 flex justify-end">
-                  <RemoveButton submission={s} />
+                  <RemoveButton own={promptItem(s)} />
                 </div>
               </li>
             ))}
@@ -197,21 +209,41 @@ function OwnPrompts({ submissions, published }: { submissions: Submission[]; pub
           </p>
         )}
       </section>
+
+      {publishedSkills.length > 0 && (
+        <section aria-labelledby="own-skills">
+          <h2 id="own-skills" className="mb-4 text-[26px] font-semibold tracking-[-0.02em]">
+            Skills
+          </h2>
+          <ul className={NARROW_GRID}>
+            {publishedSkills.map((s, i) => (
+              <li key={s.id}>
+                <SkillCard skill={s} index={i} />
+                <div className="mt-1 flex justify-end">
+                  <RemoveButton own={skillItem(s)} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
 
-/** A prompt that is waiting, wasn't approved, or was taken down: its state, and what you can do about it. */
-function HiddenRow({ submission: s }: { submission: Submission }) {
+/** Something that is waiting, wasn't approved, or was taken down: its state, and what you can do about it. */
+function HiddenRow({ own }: { own: OwnItem }) {
+  const { kind, title, item: s } = own
   return (
     <li className="flex gap-4 rounded-2xl border border-line bg-card p-3 sm:p-4">
-      <MiniThumb prompt={s} className="w-[84px] self-start sm:w-[120px]" />
+      <MiniThumb prompt={kind === 'prompt' ? own.item : { ...own.item, images: own.item.images ?? [] }} className="w-[84px] self-start sm:w-[120px]" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={s.status} />
+          {kind === 'skill' && <span className="text-[12.5px] font-semibold text-fg-2">Skill</span>}
           <span className="text-[12.5px] text-muted">Updated {timeAgo(s.updatedAt)}</span>
         </div>
-        <p className="mt-1.5 truncate text-[15px] font-semibold">{s.title}</p>
+        <p className="mt-1.5 truncate text-[15px] font-semibold">{title}</p>
         <p className="truncate text-[13.5px] text-muted">{s.whatItDoes}</p>
         {s.status === 'rejected' &&
           (s.rejectReason ? (
@@ -225,10 +257,10 @@ function HiddenRow({ submission: s }: { submission: Submission }) {
         {s.status === 'pending' && <p className="mt-2 text-[13px] text-muted">Most reviews happen within a day.</p>}
         {s.status !== 'removed' && (
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link to={`/share/${s.id}`} className={buttonClass('secondary', 'sm')}>
+            <Link to={kind === 'prompt' ? `/share/${s.id}` : `/share/skill/${s.id}`} className={buttonClass('secondary', 'sm')}>
               <Pencil className="size-3.5" aria-hidden /> {s.status === 'rejected' ? 'Edit & resubmit' : 'Edit'}
             </Link>
-            <RemoveButton submission={s} />
+            <RemoveButton own={own} />
           </div>
         )}
       </div>
@@ -236,8 +268,10 @@ function HiddenRow({ submission: s }: { submission: Submission }) {
   )
 }
 
-function RemoveButton({ submission: s }: { submission: Submission }) {
-  const remove = useDeleteSubmission()
+function RemoveButton({ own: { kind, title, item: s } }: { own: OwnItem }) {
+  const removePrompt = useDeleteSubmission()
+  const removeSkill = useDeleteSkillSubmission()
+  const remove = kind === 'prompt' ? removePrompt : removeSkill
   const toast = useToast()
   const verb = s.status === 'published' ? 'Delete' : 'Withdraw'
   return (
@@ -245,9 +279,9 @@ function RemoveButton({ submission: s }: { submission: Submission }) {
       variant="ghost"
       size="sm"
       loading={remove.isPending}
-      aria-label={`${verb} “${s.title}”`}
+      aria-label={`${verb} “${title}”`}
       onClick={() => {
-        if (!window.confirm(`${verb} “${s.title}”? This can't be undone.`)) return
+        if (!window.confirm(`${verb} “${title}”? This can't be undone.`)) return
         remove.mutate(s.id, {
           onSuccess: () => toast({ title: verb === 'Delete' ? 'Deleted' : 'Withdrawn', tone: 'info' }),
           onError: (error) => toast({ title: "Couldn't do that", description: error.message, tone: 'error' }),

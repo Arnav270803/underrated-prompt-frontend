@@ -16,7 +16,7 @@ npm run dev:live   # against the local backend (run `npm run dev` in the backend
 ```bash
 npm run check      # TypeScript, then the tests
 npm run typecheck  # TypeScript
-npm test           # the theme's contrast, the finder, the taste, the visitor ID, what counts as seen and used, creators' passes, marks and photos, the prompt page, credits, skills (Node's own test runner, test/). ui.test.ts renders the app's real pages (test/support/app.ts), api.test.ts calls both clients
+npm test           # the theme's contrast, the finder, the taste, the visitor ID, what counts as seen and used, creators' passes, marks and photos, the prompt page, credits, skills, example images (Node's own test runner, test/). ui.test.ts renders the app's real pages (test/support/app.ts), api.test.ts calls both clients
 npm run build      # production build in dist/ (demo mode)
 npm run build:live # production build against the local backend; `npm run preview:live` serves it
 npm run brand      # redraws the icons and link-preview image in public/ from the mark (brand/README.md)
@@ -38,8 +38,9 @@ With the live backend:
 - Feeds, prompt pages, creator pages, skills and search come from the publisher's JSON files; counters come from
   one small stats file (skills have their own). Your own likes and copies show at once and stay until that file
   catches up.
-- Images are made in the browser in two sizes (WebP, or JPEG on Safari) and uploaded straight to storage
-  through signed forms when you submit. A creator's photo is one 256 × 256 file, made and uploaded the same way.
+- Example images (up to 4, of a prompt or a skill) are made in the browser in two sizes (WebP, or JPEG on Safari)
+  and uploaded straight to storage through signed forms when you submit. A creator's photo is one 256 × 256 file,
+  made and uploaded the same way.
 - `src/contract/` is copied from the backend by its `npm run sync:contract`: the same schemas on both sides.
   Don't edit it here.
 
@@ -52,6 +53,8 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/routes.tsx`, `src/pages/` | Which address is which page, and one file per page (Prompts, Trending, prompt detail, Saved, Skills, skill detail, Profile, Share, Admin…) |
 | `src/components/prompt/` | Prompt cards and their previews (image, before/after, code, checklist, text); `stats.tsx`: impressions and people used, and the Show stats toggle. The prompt page's parts: `PromptBox.tsx` (the prompt, with its blanks and what to do with it; the only place its text is on that page), `PagePictures.tsx`, `page-actions.tsx` (share, report) |
 | `src/components/skill/`, `src/lib/skills.ts` | Skills: their cards, the parts of their page (what to know, how to install, the SKILL.md), and the list's filter and search, which run over the one file that has them all. The filter is in the address (`?type=&choice=1`) |
+| `src/components/images/`, `src/lib/images.ts` | Example images: "+N" on a card, the large view (`Lightbox.tsx`: keys, swipes, focus), all of them in the review queue, and which one is the cover. A page's gallery is `components/prompt/PagePictures.tsx`, for skills too. Without images, cards and pages look as they did before there were any |
+| `src/components/share/`, `src/pages/SharePage.tsx`, `ShareSkillPage.tsx` | The share forms, one for a prompt and one for a skill, and what both have in common. `ImageUploader.tsx` adds, describes, orders, replaces and removes images; the admin's editor (`components/admin/ImagesEditor.tsx`, for anything published) is the same one |
 | `src/components/credit/`, `src/lib/credit.ts` | Who made a prompt or a skill, when somebody else posted it: the box on its page, the name on its card. How a credit is put into words is in `src/contract/credit.ts` |
 | `src/components/choice/`, `src/components/admin/ChoicePanel.tsx`, `curation.tsx` | Admin choice: the badge, the chip that shows only those (`?choice=1` on the home page reads the publisher's own list of them), and the admin's controls for the flag and the credits |
 | `src/components/profile/` | The creator pass (front, back, the strap), the creator's card on a prompt's page, the photo or mark, and the dialog that crops and uploads a photo |
@@ -60,7 +63,7 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/lib/crop.ts`, `encode.ts`, `avatar-image.ts` | A photo: the square that's cut out, the quality it needs to stay under 50 KB, the file |
 | `src/components/layout/` | Sidebar, top bar with the Live/Visitors counters and search, mobile tab bar |
 | `src/lib/catalog.ts` | Editable lists: prompt types, "works with" tools, sort orders, limits |
-| `src/lib/validation.ts` | Zod rules for the share form and profiles |
+| `src/lib/validation.ts` | Zod rules for the share forms and profiles |
 | `src/lib/api/live/` | The client for the real backend: files, API calls, uploads, counters |
 | `src/auth/` | Sign-in: Cognito (Google), the local dev sign-in, or the demo |
 | `src/contract/` | Schemas and types copied from the backend repo |
