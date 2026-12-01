@@ -3,7 +3,7 @@ import './index.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
-import { capBoot } from './lib/boot'
+import { capBoot, whenStyled } from './lib/boot'
 import { reloadOnce } from './lib/reload'
 
 // A tab left open across a deploy may ask for a JS chunk that no longer exists: reload once.
@@ -15,9 +15,11 @@ window.addEventListener('vite:preloadError', (event) => {
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 
-capBoot()
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+whenStyled(() => {
+  capBoot()
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})

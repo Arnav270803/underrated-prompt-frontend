@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite'
+import { bootFirst } from './vite.boot.ts'
 
 /**
  * Content Security Policy, added to index.html in production builds only.
@@ -72,7 +73,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const proxy = backendProxy(env.BACKEND_URL || 'http://127.0.0.1:8787')
   return {
-    plugins: [react(), tailwindcss(), contentSecurityPolicy(env), socialMeta(env)],
+    plugins: [react(), tailwindcss(), contentSecurityPolicy(env), socialMeta(env), bootFirst()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },

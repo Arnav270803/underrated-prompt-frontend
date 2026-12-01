@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { act, type ComponentType, createElement as h, type ReactElement } from 'react'
 import { createMemoryRouter, type RouteObject, RouterProvider } from 'react-router'
 import { createDelayed, type Phase } from '../src/lib/delayed.ts'
+import { stylesheetAfterBoot } from '../vite.boot.ts'
 import { prompt } from './support/prompts.ts'
 import { all, openScreen, settle, until } from './support/screen.ts'
 
@@ -141,7 +142,7 @@ describe('the loading screen', () => {
   const html = read('index.html').replace(/\r\n/g, '\n')
   const style = /<style>\n\s+html \{.*?<\/style>/s.exec(html)![0]
   const rules = style.replace(/\/\*.*?\*\//gs, '')
-  const boot = /<div id="boot".*?<\/div>\n    <noscript>/s.exec(html)![0]
+  const boot = /<div id="boot".*?<\/div>\n    <!-- stylesheet -->/s.exec(html)![0]
   const rule = (selector: string) => {
     const found = rules.split('\n').find((line) => line.trim().startsWith(`${selector} {`))
     assert.ok(found, selector)
@@ -154,6 +155,22 @@ describe('the loading screen', () => {
     assert.equal([...html.matchAll(/<script\b/g)].length, 1)
     assert.ok(!/url\(|@import|@font-face|<img|href="(?!#)|src=/.test(rules + boot), 'it fetches something')
     assert.ok(!/\son\w+=/.test(boot), 'it has a script in it (the content security policy forbids that)')
+  })
+
+  it('needs no stylesheet either: in the built page that comes after it, asked for as early as ever', () => {
+    const link = '<link rel="stylesheet" crossorigin href="/assets/index-a1b2.css">'
+    const asBuilt = html.replace('</head>', `  ${link}\n  </head>`)
+    const page = stylesheetAfterBoot(asBuilt)
+    assert.equal(page.split(link).length, 2)
+    assert.ok(page.indexOf(link) > page.indexOf('Still loading.') && page.indexOf(link) < page.indexOf('<noscript>'))
+    const early = page.indexOf('<link rel="preload" as="style" crossorigin href="/assets/index-a1b2.css">')
+    assert.ok(early > 0 && early < page.indexOf('</head>'))
+    assert.ok(!page.includes('<!-- stylesheet -->'))
+    assert.match(read('vite.config.ts'), /plugins: \[[^\]]*bootFirst\(\)/)
+    // A build that looks different would be noticed, not shipped without styles.
+    assert.throws(() => stylesheetAfterBoot(html), /found 0/)
+    assert.throws(() => stylesheetAfterBoot(asBuilt.replace('</head>', `${link}</head>`)), /found 2/)
+    assert.throws(() => stylesheetAfterBoot(asBuilt.replace('<!-- stylesheet -->', '')), /Expected one/)
   })
 
   it('shows itself only after a third of a second, whatever the app does', () => {
@@ -211,6 +228,71 @@ describe('the loading screen', () => {
     assert.ok(boot.length + style.length < 8_000, `${boot.length + style.length} characters`)
     assert.equal([...boot.matchAll(/<path id="w\w"/g)].length, new Set('UnderratedPrompts').size)
     assert.equal([...boot.matchAll(/<use href="#w\w"/g)].length, 'UnderratedPrompts'.length)
+  })
+
+  describe('gives way to an app with its styles', () => {
+    let app: Awaited<ReturnType<typeof openScreen>>
+    let whenStyled: (run: () => void) => void
+    before(async () => {
+      app = await openScreen()
+      whenStyled = (await app.load<{ whenStyled: typeof whenStyled }>('/src/lib/boot.ts')).whenStyled
+    })
+    after(async () => {
+      await app.close()
+    })
+    const state = (value: DocumentReadyState) => Object.defineProperty(document, 'readyState', { value, configurable: true })
+    let runs = 0
+    const run = () => void (runs += 1)
+    /** The page's stylesheet: on its way, or there. */
+    function link(sheet: object | null): HTMLLinkElement {
+      const element = document.createElement('link')
+      element.setAttribute('rel', 'stylesheet')
+      Object.defineProperty(element, 'sheet', { value: sheet })
+      document.head.append(element)
+      return element
+    }
+    beforeEach(() => {
+      runs = 0
+      state('interactive')
+    })
+    afterEach(() => {
+      for (const element of document.querySelectorAll('link[rel="stylesheet"]')) element.remove()
+      state('complete')
+    })
+
+    it('at once, if they are there, or there is nothing to wait for', () => {
+      whenStyled(run)
+      assert.equal(runs, 1, 'no stylesheet (the dev server)')
+      link({})
+      whenStyled(run)
+      assert.equal(runs, 2, 'it is there')
+      document.querySelector('link[rel="stylesheet"]')!.remove()
+      link(null)
+      state('complete')
+      whenStyled(run)
+      assert.equal(runs, 3, 'everything has arrived that will')
+    })
+
+    for (const how of ['load', 'error'] as const) {
+      it(`once, when they ${how === 'load' ? 'arrive' : 'can’t be had'}`, () => {
+        const element = link(null)
+        whenStyled(run)
+        assert.equal(runs, 0)
+        element.dispatchEvent(new Event(how))
+        assert.equal(runs, 1)
+        window.dispatchEvent(new Event('load'))
+        element.dispatchEvent(new Event('load'))
+        assert.equal(runs, 1)
+      })
+    }
+
+    it('when the page has loaded, if they had failed before anybody listened', () => {
+      link(null)
+      whenStyled(run)
+      assert.equal(runs, 0)
+      window.dispatchEvent(new Event('load'))
+      assert.equal(runs, 1)
+    })
   })
 
   describe('goes as soon as there is something to see', () => {

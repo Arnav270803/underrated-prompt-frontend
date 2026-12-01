@@ -63,7 +63,7 @@ To reset the demo, clear this site's data in your browser (or run `localStorage.
 | `src/lib/prompt-page.ts` | What goes around the prompt on its page: its pictures, and the lists under it (more from its creator, from the creator's file; more like it, from its own) |
 | `src/lib/avatar-mark.ts`, `badges.ts` | The mark drawn for a creator without a photo, made from the handle alone, and the badges' names, signs and what they take (the rules are in `src/contract/creator.ts`) |
 | `src/lib/crop.ts`, `encode.ts`, `avatar-image.ts` | A photo: the square that's cut out, the quality it needs to stay under 50 KB, the file |
-| `index.html`, `src/lib/boot.ts`, `src/components/layout/TopProgress.tsx`, `src/lib/delayed.ts`, `busy.ts`, `src/components/skeletons.tsx`, `ui/skeleton.tsx` | Loading. The screen before the app (CSS alone, in `index.html`; never seen on a fast load), the line across the top (only for what takes longer than 200 ms), and skeletons with the lines of the real thing. Where less motion is asked for, none of it moves |
+| `index.html`, `vite.boot.ts`, `src/lib/boot.ts`, `src/components/layout/TopProgress.tsx`, `src/lib/delayed.ts`, `busy.ts`, `src/components/skeletons.tsx`, `ui/skeleton.tsx` | Loading. The screen before the app (CSS alone, in `index.html`; never seen on a fast load), the line across the top (only for what takes longer than 200 ms), and skeletons with the lines of the real thing. Where less motion is asked for, none of it moves |
 | `src/components/layout/` | Sidebar, top bar with the Live/Visitors counters and search, mobile tab bar |
 | `src/lib/catalog.ts` | Editable lists: prompt types, "works with" tools, sort orders, limits |
 | `src/lib/validation.ts` | Zod rules for the share forms and profiles |
