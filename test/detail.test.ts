@@ -192,7 +192,7 @@ describe('the rail', () => {
       ['Impressions 120', 'People used 12', 'Copies 2'],
     )
     assert.ok(all('dd', rail).every((number) => /\bfont-serif\b/.test(number.className)))
-    assert.deepEqual(all('button', rail).map(nameOf), ['Like', 'Save “Prompt ' + /Prompt (\d+)/.exec(main().textContent!)![1] + '”', 'Share', 'Report'])
+    assert.deepEqual(all('button', rail).map(nameOf), ['Like (4 likes)', 'Save “Prompt ' + /Prompt (\d+)/.exec(main().textContent!)![1] + '”', 'Share', 'Report'])
   })
 
   it('of a skill has its two, and sharing', async () => {

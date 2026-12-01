@@ -106,6 +106,7 @@ export function LikeButton({ prompt }: { prompt: Prompt }) {
   const toggleLike = useToggleLike()
   const toast = useToast()
   const liked = isLiked(prompt.id)
+  const { likes } = prompt.stats
 
   const onClick = () =>
     toggleLike.mutate(
@@ -118,13 +119,13 @@ export function LikeButton({ prompt }: { prompt: Prompt }) {
       type="button"
       onClick={onClick}
       aria-pressed={liked}
-      aria-label={liked ? 'Unlike' : 'Like'}
+      aria-label={`${liked ? 'Unlike' : 'Like'} (${formatCompact(likes)} ${likes === 1 ? 'like' : 'likes'})`}
       className={cn(railAction(liked ? 'bare' : 'plain'), 'tabular-nums', liked && 'text-[#fb7185]')}
     >
       <m.span key={String(liked)} initial={{ scale: liked ? 0.5 : 1 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 12 }} className="grid">
         <Heart className={cn('size-[17px]', liked && 'fill-current')} strokeWidth={2} aria-hidden />
       </m.span>
-      {formatCompact(prompt.stats.likes)}
+      {formatCompact(likes)}
     </button>
   )
 }
