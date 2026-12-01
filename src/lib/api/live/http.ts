@@ -97,7 +97,11 @@ export function readFile<T>(path: string, maxAgeMs = 10_000): Promise<T | null> 
     } catch {
       throw new ApiError("Can't reach the server. Check your connection and try again.", 0, 'network')
     }
-    if (response.status === 404 || response.status === 403) return null
+    if (response.status === 404 || response.status === 403) {
+      // (Left unread, the request would stay open.)
+      void response.body?.cancel()
+      return null
+    }
     if (!response.ok) throw new ApiError('Could not load this page. Try again in a moment.', response.status)
     return (await response.json()) as T
   })()

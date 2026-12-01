@@ -29,6 +29,8 @@ interface Asked {
   token: string | null
 }
 const asked: Asked[] = []
+/** Whether what came back was read, or put away. */
+const replies: Array<{ url: string; reply: Response; cancelled: boolean }> = []
 /** What there is to fetch, by its address. Everything else is missing. */
 let files: Record<string, unknown> = {}
 
@@ -37,13 +39,22 @@ const envelope = { v: 1, generatedAt: '2026-11-29T00:00:00.000Z' }
 
 beforeEach(async () => {
   asked.length = 0
+  replies.length = 0
   stored.clear()
   globalThis.fetch = (async (input: string, init: RequestInit = {}) => {
     const { method = 'GET', body, headers } = init
     const token = new Headers(headers).get('authorization')
     asked.push({ method, url: input, body: body ? JSON.parse(String(body)) : undefined, token })
     const file = files[input]
-    return new Response(JSON.stringify(file ?? (method === 'GET' ? { error: {} } : { ok: true })), { status: file || method !== 'GET' ? 200 : 404 })
+    const reply = new Response(JSON.stringify(file ?? (method === 'GET' ? { error: {} } : { ok: true })), { status: file || method !== 'GET' ? 200 : 404 })
+    const entry = { url: input, reply, cancelled: false }
+    const { cancel } = reply.body!
+    reply.body!.cancel = (reason) => {
+      entry.cancelled = true
+      return cancel.call(reply.body, reason)
+    }
+    replies.push(entry)
+    return reply
   }) as typeof fetch
   const http = await vite.load<{ forgetFiles: () => void }>('/src/lib/api/live/http.ts')
   http.forgetFiles()
@@ -70,6 +81,9 @@ describe('the live client', () => {
     const found = await live.getSkill(card.id)
     assert.deepEqual([found.body, found.install, found.caveats, found.credit], [detail.body, detail.install, detail.caveats, credit()])
     await assert.rejects(live.getSkill('ZZZZZZZZZZ'), (error: { status?: number }) => error.status === 404)
+    // Nothing that came back is left unread: the request would stay open.
+    assert.ok(replies.length > 0 && replies.every(({ reply, cancelled }) => reply.bodyUsed || cancelled))
+    assert.ok(replies.some(({ url, cancelled }) => url === '/data/skills/ZZZZZZZZZZ.json' && cancelled))
   })
 
   it("reads the admin's picks as a list of their own; a credit and the badge come with a card", async () => {
