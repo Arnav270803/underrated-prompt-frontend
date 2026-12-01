@@ -194,7 +194,7 @@ function ToolTiles({ make, selected, onPick }: { make: MakeId | undefined; selec
         {tools?.map((tool) => (
           <Tile key={tool} size="row" icon={toolIcon(tool)} tint="text-peach" label={tool} selected={selected === tool} onClick={() => onPick(tool)} />
         ))}
-        {isPending && Array.from({ length: 5 }, (_, i) => <li key={i} aria-hidden className="h-[58px] animate-pulse rounded-[10px] bg-white/[0.05] sm:h-[64px]" />)}
+        {isPending && Array.from({ length: 5 }, (_, i) => <li key={i} aria-hidden className="bone h-[58px] rounded-[10px] sm:h-[64px]" />)}
       </Tiles>
       {(isError || tools?.length === 0) && (
         <p role="status" className="mt-4 text-[14px] leading-relaxed text-muted">

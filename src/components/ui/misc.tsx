@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import { m } from 'motion/react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { Bone } from './skeleton'
 
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -73,7 +74,7 @@ export function EmptyState({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-lg bg-white/[0.05]', className)} aria-hidden />
+  return <Bone className={cn('rounded-lg', className)} />
 }
 
 export function Badge({ children, className }: { children: ReactNode; className?: string }) {

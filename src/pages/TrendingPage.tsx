@@ -1,8 +1,10 @@
 import { CloudOff, TrendingUp } from 'lucide-react'
 import { useSearchParams } from 'react-router'
-import { PromptCard, PromptGridSkeleton } from '@/components/prompt/PromptCard'
+import { PromptCard } from '@/components/prompt/PromptCard'
+import { PromptGridSkeleton } from '@/components/prompt/PromptGridSkeleton'
 import { StatsToggle } from '@/components/prompt/stats'
 import { EmptyState, Page, PageHeader } from '@/components/ui/misc'
+import { Loading } from '@/components/ui/skeleton'
 import type { TrendWindow } from '@/lib/api/types'
 import { TREND_WINDOWS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
@@ -45,7 +47,9 @@ export default function TrendingPage() {
         }
       />
       {isPending ? (
-        <PromptGridSkeleton count={10} />
+        <Loading label="Loading trending prompts">
+          <PromptGridSkeleton count={10} />
+        </Loading>
       ) : isError ? (
         <EmptyState icon={CloudOff} title="Couldn't load trending prompts">Please try again in a moment.</EmptyState>
       ) : (

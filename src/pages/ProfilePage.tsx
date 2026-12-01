@@ -6,13 +6,17 @@ import { ProfileForm } from '@/components/auth/ProfileForm'
 import { SignInPanel } from '@/components/auth/SignInPanel'
 import { DeleteItemButton } from '@/components/item/DeleteItem'
 import { AvatarDialog } from '@/components/profile/AvatarDialog'
-import { CreatorPass, PassLayout, PassSkeleton } from '@/components/profile/CreatorPass'
+import { CreatorPass } from '@/components/profile/CreatorPass'
+import { PassLayout } from '@/components/profile/PassLayout'
 import { MiniThumb, StatusBadge } from '@/components/prompt/bits'
-import { NARROW_GRID, PromptCard, PromptGridSkeleton } from '@/components/prompt/PromptCard'
+import { PromptCard } from '@/components/prompt/PromptCard'
+import { NARROW_GRID, PromptGridSkeleton } from '@/components/prompt/PromptGridSkeleton'
 import { StatsToggle } from '@/components/prompt/stats'
+import { ProfileSkeleton } from '@/components/skeletons'
 import { SkillCard } from '@/components/skill/SkillCard'
 import { Button, buttonClass } from '@/components/ui/Button'
-import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
+import { EmptyState, Page } from '@/components/ui/misc'
+import { BoneLine, Loading } from '@/components/ui/skeleton'
 import type { CreatorProfile, SkillSubmission, Submission } from '@/lib/api/types'
 import { summarize } from '@/lib/creator'
 import { timeAgo } from '@/lib/format'
@@ -24,15 +28,7 @@ export default function ProfilePage() {
 
   if (!session) return <SignInPanel />
 
-  if (me.isPending)
-    return (
-      <div className="px-1" aria-busy="true" aria-label="Loading your profile">
-        <PassLayout pass={<PassSkeleton />}>
-          <Skeleton className="mb-4 h-8 w-32" />
-          <PromptGridSkeleton count={3} narrow />
-        </PassLayout>
-      </div>
-    )
+  if (me.isPending) return <ProfileSkeleton cards={3} />
 
   if (!me.data?.profile)
     return (
@@ -124,10 +120,10 @@ function OwnProfile({ profile, isAdmin }: { profile: CreatorProfile; isAdmin: bo
               Check your connection and try again.
             </EmptyState>
           ) : (
-            <>
-              <Skeleton className="mb-4 h-8 w-32" />
+            <Loading label="Loading your prompts">
+              <BoneLine className="mb-4 h-[39px]" bone="h-6 w-32" />
               <PromptGridSkeleton count={3} narrow />
-            </>
+            </Loading>
           )
         ) : (
           <OwnPrompts submissions={list} published={published} skills={skills.data ?? []} />

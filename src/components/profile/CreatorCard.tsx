@@ -143,5 +143,5 @@ function Notch({ className }: { className: string }) {
 }
 
 function Placeholder({ className }: { className: string }) {
-  return <span aria-hidden className={cn('block animate-pulse rounded bg-white/[0.06]', className)} />
+  return <span aria-hidden className={cn('bone block rounded', className)} />
 }

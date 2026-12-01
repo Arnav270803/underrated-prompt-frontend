@@ -1,8 +1,9 @@
 import { TriangleRight } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
 import { buttonClass } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/misc'
+import { endBoot } from '@/lib/boot'
 import { isChunkLoadError, reloadOnce } from '@/lib/reload'
 
 /** Catches anything a page throws. A missing JS chunk after a deploy triggers one reload. */
@@ -10,6 +11,7 @@ export function RouteError() {
   const error = useRouteError()
   const chunkError = isChunkLoadError(error)
 
+  useLayoutEffect(endBoot, [])
   useEffect(() => {
     if (chunkError) reloadOnce()
   }, [chunkError])

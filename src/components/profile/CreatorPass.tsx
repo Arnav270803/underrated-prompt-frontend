@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn'
 import { formatCompact, formatMonth, formatNumber } from '@/lib/format'
 import { Avatar, MarkPieces } from './Avatar'
 import { BadgeSign, Makes, ProfileLinks } from './bits'
+import { Strap } from './PassLayout'
 
 /**
  * A creator's pass: a card on an orange strap. The front says who they are and what they make; the back says how they
@@ -65,21 +66,6 @@ export function CreatorPass({
         </div>
       </div>
       {tools && <div className="mt-4 flex flex-wrap justify-center gap-2">{tools}</div>}
-    </div>
-  )
-}
-
-/** Comes from under the top bar and goes into the slot. (The card turns around it.) */
-function Strap() {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute -top-2.5 left-1/2 z-10 h-[84px] w-[46px] -translate-x-1/2 bg-linear-to-b from-accent to-accent-2 shadow-[0_6px_14px_-8px_rgb(0_0_0/0.8)]"
-    >
-      {/* Stitching along both edges, and the shade where it goes in. */}
-      <span className="absolute inset-y-0 left-[5px] border-l border-dashed border-accent-ink/25" />
-      <span className="absolute inset-y-0 right-[5px] border-r border-dashed border-accent-ink/25" />
-      <span className="absolute inset-x-0 bottom-0 h-5 bg-linear-to-b from-transparent to-black/45" />
     </div>
   )
 }
@@ -297,36 +283,3 @@ function CopyLinkButton({ handle }: { handle: string }) {
   )
 }
 
-/** While the pass is loading. */
-export function PassSkeleton() {
-  return (
-    <div className="relative mx-auto w-full max-w-[400px] pt-11 lg:max-w-none" aria-hidden>
-      <Strap />
-      <div className="flex flex-col items-center rounded-[24px] border border-line bg-card px-6 pb-6 pt-[18px]">
-        <span className="block h-[25px] w-[94px] rounded-full border border-line-3 bg-ink" />
-        <div className="mt-6 size-[148px] animate-pulse rounded-[22%] bg-white/[0.05]" />
-        <div className="mt-5 h-8 w-40 animate-pulse rounded-lg bg-white/[0.06]" />
-        <div className="mt-3 h-4 w-28 animate-pulse rounded bg-white/[0.05]" />
-        <div className="mt-5 h-4 w-56 animate-pulse rounded bg-white/[0.05]" />
-        <div className="mt-8 h-2 w-full animate-pulse rounded-full bg-white/[0.05]" />
-        <div className="mt-6 flex w-full justify-around">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="size-[54px] animate-pulse rounded-full bg-white/[0.05]" />
-          ))}
-        </div>
-        <div className="mt-8 h-12 w-full animate-pulse rounded-lg bg-white/[0.04]" />
-      </div>
-    </div>
-  )
-}
-
-/** The pass beside the prompts; on phones and small windows, above them. */
-export function PassLayout({ pass, children }: { pass: ReactNode; children: ReactNode }) {
-  return (
-    <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[306px_minmax(0,1fr)] xl:grid-cols-[346px_minmax(0,1fr)] xl:gap-x-10">
-      {/* It stays while the prompts scroll by, where the window is tall enough to show all of it. */}
-      <div className="min-w-0 lg:self-start lg:[@media(min-height:900px)]:sticky lg:[@media(min-height:900px)]:top-[75px]">{pass}</div>
-      <div className="min-w-0 lg:pt-11">{children}</div>
-    </div>
-  )
-}

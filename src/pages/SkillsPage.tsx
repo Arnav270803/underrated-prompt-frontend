@@ -3,9 +3,11 @@ import { Link, useSearchParams } from 'react-router'
 import { AdminChoiceChip } from '@/components/choice/AdminChoice'
 import { ChipRow, TypeChips } from '@/components/feed/FilterBar'
 import { StatsToggle } from '@/components/prompt/stats'
-import { SkillGrid, SkillGridSkeleton } from '@/components/skill/SkillCard'
+import { SkillGrid } from '@/components/skill/SkillCard'
+import { SkillGridSkeleton } from '@/components/skill/SkillGridSkeleton'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, PageHeader } from '@/components/ui/misc'
+import { Loading } from '@/components/ui/skeleton'
 import { TYPE_BY_ID } from '@/lib/catalog'
 import { useSkills } from '@/lib/hooks/queries'
 import { countByType, parseSkillFilter, type SkillFilter, skillsIn, withSkillFilter } from '@/lib/skills'
@@ -42,7 +44,9 @@ export default function SkillsPage() {
       </div>
 
       {isPending ? (
-        <SkillGridSkeleton />
+        <Loading label="Loading skills">
+          <SkillGridSkeleton />
+        </Loading>
       ) : isError ? (
         <EmptyState
           icon={CloudOff}

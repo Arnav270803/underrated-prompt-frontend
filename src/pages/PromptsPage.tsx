@@ -1,11 +1,13 @@
 import { useInView } from 'motion/react'
-import { Award, CloudOff, Compass, LoaderCircle, SearchX, Sparkles } from 'lucide-react'
+import { Award, CloudOff, Compass, SearchX, Sparkles } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FilterBar } from '@/components/feed/FilterBar'
-import { PromptCard, PromptGrid, PromptGridSkeleton } from '@/components/prompt/PromptCard'
+import { PromptCard, PromptGrid } from '@/components/prompt/PromptCard'
+import { PromptGridSkeleton } from '@/components/prompt/PromptGridSkeleton'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/misc'
+import { Loading } from '@/components/ui/skeleton'
 import type { FeedScope, Prompt, SortKey, TypeFilter } from '@/lib/api/types'
 import { DEFAULT_SORT, PROMPT_TYPES, SORTS, TYPE_BY_ID } from '@/lib/catalog'
 import {
@@ -133,6 +135,14 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
   )
 }
 
+function GridLoading({ count, label = 'Loading prompts' }: { count: number; label?: string }) {
+  return (
+    <Loading label={label}>
+      <PromptGridSkeleton count={count} />
+    </Loading>
+  )
+}
+
 function NoPrompts({ type }: { type: FeedScope }) {
   if (type === 'choice') return <NoChoice />
   return (
@@ -175,7 +185,7 @@ function Feed({ sort, type }: { sort: SortKey; type: FeedScope }) {
     if (nearEnd && hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [nearEnd, hasNextPage, isFetchingNextPage, fetchNextPage])
 
-  if (isPending) return <PromptGridSkeleton count={15} />
+  if (isPending) return <GridLoading count={15} />
   if (isError) return <LoadError onRetry={() => void refetch()} />
 
   const prompts = data.pages.flatMap((page) => page.items)
@@ -189,9 +199,9 @@ function Feed({ sort, type }: { sort: SortKey; type: FeedScope }) {
         </p>
       )}
       <PromptGrid key={`${sort}-${type}`} prompts={prompts} />
-      <div ref={sentinel} className="flex h-16 items-center justify-center text-[13px] text-muted">
-        {isFetchingNextPage && <LoaderCircle className="size-5 animate-spin" aria-label="Loading more" />}
-        {!hasNextPage && prompts.length > 20 && "You've reached the end. Try another sort or type."}
+      <div ref={sentinel} className="min-h-16 pt-[15px] text-center text-[13px] text-muted">
+        {isFetchingNextPage && <GridLoading count={5} label="Loading more" />}
+        {!hasNextPage && prompts.length > 20 && <p className="pt-2.5">You&apos;ve reached the end. Try another sort or type.</p>}
       </div>
     </>
   )
@@ -248,7 +258,7 @@ function FoundFeed({
     describeAnswers(answers),
   ].filter(Boolean)
 
-  if (isPending) return <PromptGridSkeleton count={10} />
+  if (isPending) return <GridLoading count={10} />
   if (isError) return <LoadError onRetry={() => void refetch()} />
   if (!hasNextPage && fitting.length === 0 && close.length === 0)
     return <NothingOfThatKind answers={answers} type={type} choice={choice} onClear={onClear} />
@@ -267,11 +277,11 @@ function FoundFeed({
         )}
       </div>
 
-      {fitting.length > 0 ? <PromptGrid prompts={fitting} /> : reading && <PromptGridSkeleton count={5} />}
+      {fitting.length > 0 ? <PromptGrid prompts={fitting} /> : reading && <GridLoading count={5} />}
 
       <div ref={sentinel} className="flex min-h-16 items-center justify-center text-[13px] text-muted">
         {isFetchingNextPage ? (
-          <LoaderCircle className="size-5 animate-spin" aria-label="Looking for more" />
+          <span role="status">Looking for more…</span>
         ) : (
           hasNextPage &&
           !reading && (
@@ -366,7 +376,7 @@ function SearchResults({
   const skills = useSkills(!finding)
   const foundSkills = useMemo(() => (finding ? [] : searchSkills(skills.data ?? [], query, { type, choice })), [finding, skills.data, query, type, choice])
 
-  if (isPending) return <PromptGridSkeleton count={10} />
+  if (isPending) return <GridLoading count={10} />
   if (isError) return <EmptyState icon={CloudOff} title="Search isn't available right now">Please try again in a moment.</EmptyState>
   if (shown.length === 0 && foundSkills.length > 0)
     return (

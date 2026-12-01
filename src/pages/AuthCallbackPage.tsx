@@ -29,8 +29,10 @@ export default function AuthCallbackPage() {
         </div>
       ) : (
         <div>
-          <LogoMark className="mx-auto size-11 animate-pulse" />
-          <p className="mt-4 text-[14px] text-muted">Signing you in…</p>
+          <LogoMark className="mx-auto size-11" />
+          <p role="status" className="mt-4 text-[14px] text-muted">
+            Signing you in…
+          </p>
         </div>
       )}
     </div>

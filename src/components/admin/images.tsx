@@ -1,8 +1,9 @@
 /** Admin: the images of something published. The button; what it opens is loaded with the first click. */
-import { Images, LoaderCircle } from 'lucide-react'
+import { Images } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
+import { Skeleton } from '@/components/ui/misc'
 import type { ItemRef } from '@/lib/api/types'
 import { LIMITS } from '@/lib/catalog'
 
@@ -24,8 +25,8 @@ export function ImagesButton({ item, count, size = 'md' }: { item: ItemRef & { t
       >
         <Suspense
           fallback={
-            <div className="grid h-48 place-items-center">
-              <LoaderCircle className="size-6 animate-spin text-muted" aria-label="Loading" />
+            <div role="status" aria-label="Loading">
+              <Skeleton className="h-48 rounded-xl" />
             </div>
           }
         >

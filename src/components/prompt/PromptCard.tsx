@@ -14,6 +14,7 @@ import { moreThanOnCard } from '@/lib/images'
 import { useImpression } from '@/lib/impressions'
 import { type CardPreview, getPreview, promptPath } from '@/lib/prompt-utils'
 import { BookmarkButton, CopyPromptButton } from './actions'
+import { GRID, NARROW_GRID } from './PromptGridSkeleton'
 import { BeforeAfter, ChecklistView, CodeView, TextView } from './previews'
 import { CardStats } from './stats'
 
@@ -156,10 +157,6 @@ export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCar
   )
 }
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-[11px] gap-y-[15px]'
-/** Beside something else (a creator's pass): a little less for each card. */
-export const NARROW_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(226px,1fr))] gap-x-[11px] gap-y-[15px]'
-
 export function PromptGrid({ prompts, ranked = false, narrow = false }: { prompts: Prompt[]; ranked?: boolean; narrow?: boolean }) {
   return (
     <div className={narrow ? NARROW_GRID : GRID}>
@@ -170,23 +167,3 @@ export function PromptGrid({ prompts, ranked = false, narrow = false }: { prompt
   )
 }
 
-export function PromptGridSkeleton({ count = 10, narrow = false }: { count?: number; narrow?: boolean }) {
-  const { shown: statsShown } = useShowStats()
-  return (
-    <div className={narrow ? NARROW_GRID : GRID} aria-hidden>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="overflow-hidden rounded-[10px] border border-line bg-card">
-          <div className="aspect-[11/8] animate-pulse bg-white/[0.04]" />
-          <div className="space-y-3 px-[14px] py-3">
-            <div className="h-4 w-3/4 animate-pulse rounded bg-white/[0.06]" />
-            <div className="flex items-center justify-between">
-              <div className="h-3 w-20 animate-pulse rounded bg-white/[0.05]" />
-              <div className="h-[29px] w-[108px] animate-pulse rounded-full bg-white/[0.05]" />
-            </div>
-            {statsShown && <div className="h-3 w-24 animate-pulse rounded bg-white/[0.05]" />}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}

@@ -1,12 +1,14 @@
 import { CircleUser, CloudOff, Sparkles, UserPen } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { RemovePhotoButton } from '@/components/admin/moderation'
-import { CreatorPass, PassLayout, PassSkeleton } from '@/components/profile/CreatorPass'
-import { PromptGrid, PromptGridSkeleton } from '@/components/prompt/PromptCard'
+import { CreatorPass } from '@/components/profile/CreatorPass'
+import { PassLayout } from '@/components/profile/PassLayout'
+import { PromptGrid } from '@/components/prompt/PromptCard'
 import { StatsToggle } from '@/components/prompt/stats'
+import { ProfileSkeleton } from '@/components/skeletons'
 import { SkillGrid } from '@/components/skill/SkillCard'
 import { Button, buttonClass } from '@/components/ui/Button'
-import { EmptyState, Page, Skeleton } from '@/components/ui/misc'
+import { EmptyState, Page } from '@/components/ui/misc'
 import { ApiError } from '@/lib/api/types'
 import { useCreator, useIsAdmin, useMe } from '@/lib/hooks/queries'
 
@@ -16,15 +18,7 @@ export default function CreatorPage() {
   const { isAdmin } = useIsAdmin()
   const me = useMe()
 
-  if (isPending)
-    return (
-      <div className="px-1" aria-busy="true" aria-label="Loading profile">
-        <PassLayout pass={<PassSkeleton />}>
-          <Skeleton className="mb-4 h-8 w-32" />
-          <PromptGridSkeleton count={6} narrow />
-        </PassLayout>
-      </div>
-    )
+  if (isPending) return <ProfileSkeleton />
 
   if (!data)
     return error instanceof ApiError && error.status === 404 ? (

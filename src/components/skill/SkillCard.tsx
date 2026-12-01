@@ -13,6 +13,7 @@ import { coverOf } from '@/lib/images'
 import { useImpression } from '@/lib/impressions'
 import { firstLine, skillPath } from '@/lib/skills'
 import { CopySkillButton } from './actions'
+import { SKILL_GRID } from './SkillGridSkeleton'
 
 const preloadSkillPage = () => void import('@/pages/SkillPage')
 
@@ -118,7 +119,6 @@ export function SkillCard({ skill, index = 0, inert = false, short = false }: Sk
 
 const HOW_TO = 'inline-flex h-[29px] min-w-[104px] items-center justify-center rounded-full bg-pill px-[11px] text-[11.75px] font-semibold text-fg'
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(290px,100%),1fr))] gap-x-[11px] gap-y-[15px]'
 /** Beside something else (a creator's pass), and in the column of a skill's page. */
 const NARROW_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(250px,100%),1fr))] gap-x-[11px] gap-y-[15px]'
 
@@ -126,7 +126,7 @@ const NARROW_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(250px,100%),1fr
 export function SkillGrid({ skills, narrow = false }: { skills: readonly Skill[]; narrow?: boolean }) {
   const pictured = skills.some((skill) => coverOf(skill.images))
   return (
-    <div className={narrow ? NARROW_GRID : GRID}>
+    <div className={narrow ? NARROW_GRID : SKILL_GRID}>
       {skills.map((skill, i) => (
         <SkillCard key={skill.id} skill={skill} index={i} short={pictured && !coverOf(skill.images)} />
       ))}
@@ -134,22 +134,3 @@ export function SkillGrid({ skills, narrow = false }: { skills: readonly Skill[]
   )
 }
 
-export function SkillGridSkeleton({ count = 9 }: { count?: number }) {
-  return (
-    <div className={GRID} aria-hidden>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="rounded-[10px] border border-line bg-card px-[16px] py-[14px]">
-          <div className="h-4 w-24 animate-pulse rounded bg-white/[0.05]" />
-          <div className="mt-4 h-5 w-3/5 animate-pulse rounded bg-white/[0.06]" />
-          <div className="mt-3 h-3.5 w-full animate-pulse rounded bg-white/[0.05]" />
-          <div className="mt-2 h-3.5 w-2/3 animate-pulse rounded bg-white/[0.05]" />
-          <div className="mt-5 h-9 w-full animate-pulse rounded-[8px] bg-white/[0.04]" />
-          <div className="mt-3 flex items-center justify-between">
-            <div className="h-3 w-20 animate-pulse rounded bg-white/[0.05]" />
-            <div className="h-[29px] w-[108px] animate-pulse rounded-full bg-white/[0.05]" />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}

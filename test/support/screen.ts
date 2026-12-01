@@ -76,6 +76,8 @@ export async function openScreen() {
     leave: async () => leave?.(),
     /** One component. */
     show: (component: ReactElement, data: Data = []) => mount(h(MemoryRouter, null, component), data),
+    /** A router of the test's own. */
+    showRouter: (router: ReactElement, data: Data = []) => mount(router, data),
     /** The whole app at an address: the shell, the route it leads to, and its page. */
     async open(address: string, data: Data = []) {
       const router = createMemoryRouter(routes, { initialEntries: ['/', address], initialIndex: 1 })

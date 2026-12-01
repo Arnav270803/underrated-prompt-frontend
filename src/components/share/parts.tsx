@@ -6,7 +6,8 @@ import { useAuth } from '@/auth/AuthProvider'
 import { ProfileForm } from '@/components/auth/ProfileForm'
 import { SignInPanel } from '@/components/auth/SignInPanel'
 import { Button, buttonClass } from '@/components/ui/Button'
-import { Page, Skeleton } from '@/components/ui/misc'
+import { FormSkeleton } from '@/components/skeletons'
+import { Page } from '@/components/ui/misc'
 import type { CreatorProfile, DraftImage, ItemKind, PromptImage } from '@/lib/api/types'
 import { cn } from '@/lib/cn'
 import { AUTH_MODE } from '@/lib/config'
@@ -121,7 +122,7 @@ export function CantEdit({ kind }: { kind: ItemKind }) {
   return (
     <div className="mx-auto max-w-md py-20 text-center">
       <p className="text-[16px] font-semibold">This submission can&apos;t be edited</p>
-      <p className="mt-2 text-[14px] text-muted">Published {kind}s are locked. You can withdraw it and share a new version.</p>
+      <p className="mt-2 text-[14px] text-muted">Published {kind}s are locked. You can delete it and share a new version.</p>
       <Link to="/profile" className={buttonClass('secondary', 'md', 'mt-6')}>
         Back to your profile
       </Link>
@@ -131,10 +132,8 @@ export function CantEdit({ kind }: { kind: ItemKind }) {
 
 export function ShareSkeleton() {
   return (
-    <div className="mx-auto max-w-[1180px] space-y-4 px-1 pt-2">
-      <Skeleton className="h-9 w-56" />
-      <Skeleton className="h-5 w-96 max-w-full" />
-      <Skeleton className="mt-6 h-[420px] max-w-3xl rounded-2xl" />
+    <div className="mx-auto max-w-[1180px]">
+      <FormSkeleton label="Loading the form" />
     </div>
   )
 }

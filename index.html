@@ -21,10 +21,49 @@
     <title>Underrated Prompts</title>
     <style>
       html { background: #120c08; color-scheme: dark; }
+
+      /*
+       * The loading screen. CSS alone: nothing to fetch, no script. It shows itself only once the app has kept people waiting
+       * for a third of a second (`both` keeps it hidden until then), and never takes a click. The app takes it away
+       * (src/lib/boot.ts). The colours are the theme's: test/loading.test.ts compares them.
+       */
+      #boot { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; background: #120c08; pointer-events: none; visibility: hidden; opacity: 0; animation: boot-in 0.32s ease-in 0.36s both; }
+      .boot-mark { position: relative; width: min(340px, 64vw); }
+      .boot-mark svg { display: block; width: 100%; fill: #3a2e24; }
+      /* The same words, lit, behind a window that opens from the left: the window moves in, and they move back by as much. */
+      .boot-lit { position: absolute; inset: 0; overflow: hidden; transform: translateX(-100%); animation: boot-lit 9s cubic-bezier(0.06, 0.72, 0.12, 1) 0.36s both; }
+      .boot-lit svg { fill: #f6f1ea; transform: translateX(100%); animation: boot-words 9s cubic-bezier(0.06, 0.72, 0.12, 1) 0.36s both; }
+      .boot-rule { height: 1px; margin-top: 20px; background: #3a2e24; }
+      .boot-rule i { display: block; height: 100%; background: #f97424; transform: scaleX(0); transform-origin: left; animation: boot-rule 9s cubic-bezier(0.06, 0.72, 0.12, 1) 0.36s both; }
+      #boot p { position: absolute; inset: auto 0 12vh; margin: 0; padding: 0 24px; color: #a3927f; font: 13px/1.5 ui-sans-serif, system-ui, sans-serif; text-align: center; visibility: hidden; opacity: 0; animation: boot-in 0.4s ease-in 9s both; }
+      @keyframes boot-in { to { visibility: visible; opacity: 1; } }
+      @keyframes boot-lit { to { transform: translateX(-4%); } }
+      @keyframes boot-words { to { transform: translateX(4%); } }
+      @keyframes boot-rule { to { transform: scaleX(0.96); } }
+      @media (prefers-reduced-motion: reduce) {
+        #boot, #boot p { animation-duration: 1ms; }
+        .boot-lit, .boot-lit svg, .boot-rule i { animation: none; transform: none; }
+      }
     </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot" role="status" aria-label="Loading Underrated Prompts">
+      <!-- "Underrated Prompts" in the site's serif, as outlines: each letter once. -->
+      <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><path id="wa" d="M69 2c-27 0-46-21-46-50v-116c0-6-1-8-9-9l-5-1c-5-1-4-6 0-6h46c4 0 5 5 1 6l-7 1c-6 1-8 3-8 10v115c0 26 12 40 32 40c21 0 33-14 33-40v-110c0-9-3-14-9-15l-7-1c-4-1-3-6 1-6h36c5 0 6 5 1 6l-6 1c-6 1-9 6-8 15v110c-1 30-18 50-45 50z"/><path id="wb" d="M8 0c-5 0-6-5-1-6h3c7-2 8-4 8-11v-84c0-6-1-7-6-8l-5-1c-4 0-5-4 1-5c10-2 14-6 20-11c4-4 6-3 6 1v11c0 3 3 4 6 2c13-13 22-17 33-17c15 0 25 11 25 31v81c0 7 1 9 8 11h6c4 1 4 6 0 6h-42c-5 0-5-5-1-6h3c7-1 9-4 9-11v-78c0-17-6-23-17-23c-16 0-28 16-28 34v67c0 7 1 10 8 11h7c4 1 3 6-1 6z"/><path id="wc" d="M45 2c-22 0-37-24-37-60c0-46 26-76 57-70c5 1 11 5 11 0v-32c0-6-2-8-6-8l-7-1c-4-1-4-5 0-6c11-2 17-5 21-7c6-4 9-4 9 1v157c0 7 1 11 5 11c4 0 9-5 9-19c0-6 6-6 6 0c0 24-10 34-21 34c-9 0-14-7-16-16c0-3-2-3-4 0c-9 13-16 16-27 16zM51-9c13 0 25-15 25-33v-56c0-15-8-25-19-25c-18 0-31 24-31 61c0 35 9 53 25 53z"/><path id="wd" d="M48 2c-24 0-42-26-42-64c0-40 19-67 44-67c19 0 32 15 32 51c0 6-2 9-6 9h-47c-4 0-5 2-5 5c0 36 11 54 27 54c13 0 21-9 25-30c2-4 7-4 6 2c-5 30-17 40-34 40zM28-76h25c8 0 12-4 12-12c0-22-5-35-16-35c-13 0-22 16-25 43c0 3 1 4 4 4z"/><path id="we" d="M38-112c7-11 16-17 25-17c20 0 22 27 7 27c-11 0-7-13-17-13c-9 0-17 17-17 40v58c0 7 1 10 8 11h7c4 1 3 6-1 6h-42c-5 0-6-5-1-6h3c7-2 8-4 8-11v-84c0-6-1-7-6-8l-5-1c-4 0-5-4 1-5c10-2 14-6 20-11c4-4 6-3 6 1v13c0 3 3 4 4 0z"/><path id="wf" d="M30 2c-14 0-24-9-24-24c0-21 22-41 52-50c2-1 3-2 3-4v-23c0-16-5-23-14-23c-8 0-15 7-19 25c-1 11-8 15-13 15c-10 0-9-12-3-21c8-14 25-26 42-26c16 0 24 10 24 29v76c0 7 2 11 6 11c4 0 8-5 8-19c0-6 6-6 6 0c0 24-10 34-20 34c-8 0-13-7-14-16c-1-4-4-4-6 0c-8 11-16 16-28 16zM37-9c13 0 24-15 24-35v-18c0-3-2-4-5-3c-20 8-32 21-32 39c0 11 4 17 13 17z"/><path id="wg" d="M37 2c-12 0-20-7-20-26v-94c0-2-1-2-3-2h-8c-4 0-5-4-1-7c11-8 17-15 22-31c2-7 7-6 7-1v28c0 2 1 3 3 3h17c5 0 5 8 0 8h-17c-2 0-3 1-3 3v93c0 8 2 12 8 12c7 0 12-7 13-22c1-5 6-5 6 0c-1 26-12 36-24 36z"/><path id="wh" d="M8 0c-4 0-5-5 0-6l6-1c7-1 8-2 8-9v-148c0-6-1-8-8-9l-6-1c-5-1-4-6 0-6h53c29 0 49 21 49 50c0 29-20 48-48 48h-18c-3 0-4 2-4 4v60c0 7 2 9 11 11l9 1c5 1 4 6-1 6zM40-102c0 10 6 14 17 14c21 0 35-16 35-43c0-27-13-43-37-43c-10 0-15 4-15 10z"/><path id="wi" d="M51 2c-26 0-45-28-45-66c0-36 20-65 45-65c25 0 45 29 45 65c0 38-20 66-45 66zM51-4c17 0 26-20 26-60c0-39-9-59-26-59c-18 0-26 20-26 59c0 40 8 60 26 60z"/><path id="wj" d="M8 0c-5 0-6-5-1-6h3c7-2 8-4 8-11v-84c0-6-1-7-6-8l-5-1c-4 0-5-4 1-5c10-2 14-6 20-11c4-4 6-3 6 1v11c0 2 3 4 5 2c14-13 23-17 33-17c10 0 18 5 22 15c0 3 3 4 6 2c13-13 22-17 33-17c14 0 23 11 23 31v81c0 7 2 9 9 11h5c4 1 4 6 0 6h-42c-5 0-5-5-1-6h3c8-1 10-4 10-11v-78c0-17-7-23-17-23c-15 0-27 16-27 34v67c0 7 2 9 9 11h5c4 1 4 6 0 6h-42c-5 0-5-5-1-6h3c7-1 9-4 9-11v-78c0-17-6-23-16-23c-15 0-27 16-27 34v67c0 7 1 10 8 11h7c4 1 3 6-1 6z"/><path id="wk" d="M7 51c-5 0-5-5-1-5l4-1c7-1 8-3 8-11v-135c0-6-1-7-6-8l-5-1c-4 0-6-4 1-5c10-2 14-6 20-11c4-4 6-3 6 1v7c0 3 2 4 5 2l3-3c6-7 13-10 22-10c23 0 40 24 40 61c0 41-22 70-51 70c-5 0-9-1-13-2c-3-2-5-1-5 2v32c0 7 2 9 9 10l9 2c4 0 3 5-1 5zM54-4c18 0 31-24 31-61c0-34-10-53-29-53c-11 0-21 10-21 27v63c0 15 8 24 19 24z"/><path id="wl" d="M33 2c-8 0-18-2-23-4c-2-1-2-3-2-5l-1-28c0-5 6-6 7 0c6 24 14 31 25 31c10 0 17-8 17-22c0-13-7-22-24-34c-17-12-25-23-25-37c0-19 14-32 37-32c6 0 13 1 18 5c1 1 2 2 2 4v27c0 6-5 4-6 0c-7-22-13-29-22-29c-9 0-16 7-16 16c0 11 6 18 25 31c16 12 25 26 25 42c0 21-15 35-37 35z"/><g id="boot-words"><use href="#wa" x="0"/><use href="#wb" x="131"/><use href="#wc" x="246"/><use href="#wd" x="357"/><use href="#we" x="442"/><use href="#we" x="519"/><use href="#wf" x="596"/><use href="#wg" x="692"/><use href="#wd" x="754"/><use href="#wc" x="840"/><use href="#wh" x="990"/><use href="#we" x="1104"/><use href="#wi" x="1180"/><use href="#wj" x="1280"/><use href="#wk" x="1452"/><use href="#wg" x="1560"/><use href="#wl" x="1622"/></g></defs></svg>
+      <div class="boot-mark">
+        <svg viewBox="0 -190 1700 250" aria-hidden="true"><use href="#boot-words" /></svg>
+        <div class="boot-lit"><svg viewBox="0 -190 1700 250" aria-hidden="true"><use href="#boot-words" /></svg></div>
+        <div class="boot-rule"><i></i></div>
+      </div>
+      <p>Still loading. It may be a slow connection.</p>
+    </div>
+    <noscript>
+      <style>
+        #boot { display: none; }
+      </style>
+      <p style="padding: 24px; color: #dccfc0; font: 16px/1.5 system-ui, sans-serif">Underrated Prompts needs JavaScript.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

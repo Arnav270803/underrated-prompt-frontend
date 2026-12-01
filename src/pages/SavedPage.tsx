@@ -1,10 +1,12 @@
 import { Bookmark, CloudOff } from 'lucide-react'
 import { Link } from 'react-router'
-import { PromptGrid, PromptGridSkeleton } from '@/components/prompt/PromptCard'
+import { PromptGrid } from '@/components/prompt/PromptCard'
+import { PromptGridSkeleton } from '@/components/prompt/PromptGridSkeleton'
 import { StatsToggle } from '@/components/prompt/stats'
 import { TastePanel } from '@/components/taste/TastePanel'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page, PageHeader } from '@/components/ui/misc'
+import { Loading } from '@/components/ui/skeleton'
 import type { Prompt } from '@/lib/api/types'
 import { useSaved } from '@/lib/hooks/local'
 import { useSearchIndex } from '@/lib/hooks/queries'
@@ -40,7 +42,9 @@ export default function SavedPage() {
           Tap the bookmark on any prompt to keep it here.
         </EmptyState>
       ) : isPending ? (
-        <PromptGridSkeleton count={Math.min(ids.length, 10)} />
+        <Loading label="Loading what you saved">
+          <PromptGridSkeleton count={Math.min(ids.length, 10)} />
+        </Loading>
       ) : isError ? (
         <EmptyState
           icon={CloudOff}
