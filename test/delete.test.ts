@@ -143,7 +143,10 @@ describe('on your own profile', () => {
     assert.deepEqual(buttons(DELETE).map(nameOf), ['Delete “The second one”', 'Delete “a-skill”'])
     assert.equal(screen.path(), '/profile')
     noDialog()
-    assert.ok(document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected)
+    // Not the button that was pressed, which is gone: the list. (Only once the question is gone, too: nothing outside it may
+    // have the focus while it is open, in a browser.)
+    assert.equal(document.activeElement?.getAttribute('tabindex'), '-1')
+    assert.ok(document.activeElement!.contains(all('button').find((b) => nameOf(b) === 'Delete “The second one”')!))
     assert.match(document.body.textContent!, /Prompt deleted.*“The first one” is gone for good/)
   })
 
@@ -171,6 +174,7 @@ describe("in the admin's list", () => {
     await click(button('Delete skill', dialog()))
     await until('it is gone', () => all('li').length === 1)
     assert.deepEqual(asked, [{ kind: 'skill', id: items[1]!.id }])
+    await until('the list has the focus', () => document.activeElement?.getAttribute('aria-label') === 'Picked or credited')
   })
 })
 

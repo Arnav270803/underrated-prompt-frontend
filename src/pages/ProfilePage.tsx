@@ -1,5 +1,5 @@
 import { ArrowLeft, ExternalLink, EyeOff, LogOut, Pencil, Plus, ShieldCheck, Sparkles, UserPen } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
 import { ProfileForm } from '@/components/auth/ProfileForm'
@@ -20,6 +20,7 @@ import { BoneLine, Loading } from '@/components/ui/skeleton'
 import type { CreatorProfile, SkillSubmission, Submission } from '@/lib/api/types'
 import { summarize } from '@/lib/creator'
 import { timeAgo } from '@/lib/format'
+import { useFocusWhenShorter } from '@/lib/hooks/focus'
 import { useMe, useMySkills, useMySubmissions } from '@/lib/hooks/queries'
 
 export default function ProfilePage() {
@@ -145,9 +146,8 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
   const hidden = [...submissions.map(promptItem), ...skills.map(skillItem)]
     .filter(({ item }) => item.status !== 'published')
     .sort((a, b) => Date.parse(b.item.updatedAt) - Date.parse(a.item.updatedAt))
-  const top = useRef<HTMLDivElement>(null)
   // (The button that was pressed is gone, and the focus with it.)
-  const onDeleted = () => top.current?.focus({ preventScroll: true })
+  const top = useFocusWhenShorter<HTMLDivElement>(submissions.length + skills.length)
   if (!submissions.length && !skills.length)
     return (
       <EmptyState
@@ -177,7 +177,7 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
           </div>
           <ul className="space-y-3">
             {hidden.map((own) => (
-              <HiddenRow key={own.item.id} own={own} onDeleted={onDeleted} />
+              <HiddenRow key={own.item.id} own={own} />
             ))}
           </ul>
         </section>
@@ -196,7 +196,7 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
               <li key={s.id}>
                 <PromptCard prompt={s} index={i} />
                 <div className="mt-1 flex justify-end">
-                  <DeleteButton own={promptItem(s)} onDeleted={onDeleted} />
+                  <DeleteButton own={promptItem(s)} />
                 </div>
               </li>
             ))}
@@ -218,7 +218,7 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
               <li key={s.id}>
                 <SkillCard skill={s} index={i} />
                 <div className="mt-1 flex justify-end">
-                  <DeleteButton own={skillItem(s)} onDeleted={onDeleted} />
+                  <DeleteButton own={skillItem(s)} />
                 </div>
               </li>
             ))}
@@ -230,7 +230,7 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
 }
 
 /** Something that is waiting, wasn't approved, or was taken down: its state, and what you can do about it. */
-function HiddenRow({ own, onDeleted }: { own: OwnItem; onDeleted: () => void }) {
+function HiddenRow({ own }: { own: OwnItem }) {
   const { kind, title, item: s } = own
   return (
     <li className="flex gap-4 rounded-2xl border border-line bg-card p-3 sm:p-4">
@@ -259,13 +259,13 @@ function HiddenRow({ own, onDeleted }: { own: OwnItem; onDeleted: () => void }) 
               <Pencil className="size-3.5" aria-hidden /> {s.status === 'rejected' ? 'Edit & resubmit' : 'Edit'}
             </Link>
           )}
-          <DeleteButton own={own} onDeleted={onDeleted} />
+          <DeleteButton own={own} />
         </div>
       </div>
     </li>
   )
 }
 
-function DeleteButton({ own: { kind, title, item }, onDeleted }: { own: OwnItem; onDeleted: () => void }) {
-  return <DeleteItemButton item={{ kind, id: item.id, title }} status={item.status} size="sm" onDeleted={onDeleted} />
+function DeleteButton({ own: { kind, title, item } }: { own: OwnItem }) {
+  return <DeleteItemButton item={{ kind, id: item.id, title }} status={item.status} size="sm" />
 }

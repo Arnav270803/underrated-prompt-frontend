@@ -10,6 +10,7 @@ import { creditSentence } from '@/contract/credit'
 import type { CurationItem, ItemKind } from '@/lib/api/types'
 import { TYPE_BY_ID } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
+import { useFocusWhenShorter } from '@/lib/hooks/focus'
 import { useCuration } from '@/lib/hooks/queries'
 import { coverOf } from '@/lib/images'
 import { promptPath } from '@/lib/prompt-utils'
@@ -38,6 +39,8 @@ export function ChoicePanel() {
 
   const ofKind = (data ?? []).filter((item) => kind === 'all' || item.kind === kind)
   const items = bare ? ofKind.filter((item) => !item.images?.length) : ofKind
+  // (After a deletion: the button that was pressed is gone, and the focus with it.)
+  const list = useFocusWhenShorter<HTMLUListElement>(items.length)
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -115,7 +118,7 @@ export function ChoicePanel() {
             {items.length} {query ? 'found' : 'picked or credited'}
             {bare && ', without images'}
           </p>
-          <ul className={cn('space-y-3 transition-opacity', isPlaceholderData && 'opacity-60')}>
+          <ul ref={list} tabIndex={-1} aria-label="Picked or credited" className={cn('space-y-3 outline-none transition-opacity', isPlaceholderData && 'opacity-60')}>
             {items.map((item) => (
               <Row key={item.id} item={item} />
             ))}
