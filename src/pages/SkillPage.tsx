@@ -3,9 +3,9 @@ import { useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AdminChoiceButton, AdminStrip, EditCreditButton, RemoveSkillButton } from '@/components/admin/curation'
 import { ImagesButton } from '@/components/admin/images'
-import { CreatorByline, CreditByline } from '@/components/credit/CreditByline'
 import { COLUMN } from '@/components/detail/column'
 import { Kicker, Masthead, Rail } from '@/components/detail/parts'
+import { ProvenanceTag } from '@/components/detail/ProvenanceTag'
 import { DetailSkeleton } from '@/components/detail/skeleton'
 import { DeleteItemButton } from '@/components/item/DeleteItem'
 import { PagePictures } from '@/components/prompt/PagePictures'
@@ -21,10 +21,11 @@ import { cn } from '@/lib/cn'
 import { useIsAdmin, useIsOwn, useSkill, useSkills } from '@/lib/hooks/queries'
 import { recordUsed } from '@/lib/metrics'
 import { idFromSlugParam } from '@/lib/prompt-utils'
-import { preloadSerif } from '@/lib/serif'
+import { preloadSerif, preloadTypewriter } from '@/lib/serif'
 import { moreSkills, skillPath, skillsAddress } from '@/lib/skills'
 
 preloadSerif()
+preloadTypewriter()
 
 export default function SkillPage() {
   const { slug = '' } = useParams()
@@ -103,8 +104,7 @@ function Detail({ skill }: { skill: SkillDetail }) {
             </span>
           )}
         </Kicker>
-        <Masthead title={name} deck={whatItDoes} />
-        {credit ? <CreditByline credit={credit} author={author} /> : <CreatorByline author={author} page={undefined} />}
+        <Masthead title={name} deck={whatItDoes} tag={<ProvenanceTag item={skill} />} />
       </header>
 
       <Rail stats={<PageStats stats={skill.stats} />}>

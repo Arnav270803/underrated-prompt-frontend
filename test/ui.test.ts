@@ -97,22 +97,26 @@ describe('a card', () => {
 describe("a prompt's page", () => {
   const open = (item: Prompt, data: Data = []) => app.open(`/p/${item.slug}-${item.id}`, [[['prompt', item.id], item], [['related', item.id], []], ...data])
 
-  it('credits whoever made it, with the exact source, the licence and its notice', async () => {
+  it('credits whoever made it, on its provenance tag: the exact source, the licence and its notice', async () => {
     const item = pick({ credit: credit({ sourceUrl: `https://github.com/ann/things/blob/${COMMIT}/prompts/one.md`, changes: 'Word for word.' }) })
     const html = mainOf(await open(item))
     const text = textOf(html)
-    assert.ok(text.includes('Originally by @ann · ann/things on GitHub · MIT licence'), text)
-    assert.ok(text.includes('From prompts/one.md at 77d64de. Word for word.'), text)
-    assert.ok(text.includes('Posted by Underrated Prompts @underrated'), text)
+    assert.ok(text.includes('No. P000000001 · MIT flip for provenance') || /No\. \S+ · MIT flip for provenance/.test(text), text)
+    assert.ok(text.includes('Written by @ann Published in ann/things on GitHub · prompts/ one.md @ 77d64de'), text)
+    assert.ok(text.includes('Curated by Underrated Prompts @underrated ·'), text)
+    assert.ok(text.includes('Word for word. View source MIT licence Licence notice'), text)
     assert.ok(text.includes('Permission is hereby granted <free of charge>.'), text)
     const links = linksIn(html)
     const leads = (label: string) => links.find((link) => link.text === label)
     assert.equal(leads('@ann')?.href, 'https://github.com/ann')
-    for (const label of ['ann/things', 'View the source']) {
+    assert.equal(leads('ann/things')?.href, 'https://github.com/ann/things')
+    for (const label of ['prompts/ one.md @ 77d64de', 'View source']) {
       assert.deepEqual(leads(label), { href: item.credit!.sourceUrl, text: label, target: '_blank', rel: 'noopener noreferrer' })
     }
-    for (const label of ['MIT licence', 'Licence']) assert.equal(leads(label)?.href, item.credit!.licenseUrl)
+    assert.equal(leads('MIT licence')?.href, item.credit!.licenseUrl)
     assert.equal(leads('Underrated Prompts')?.href, '/u/underrated')
+    // The old byline is gone from the header.
+    assert.doesNotMatch(text, /Originally by|View the source|From prompts/)
     // It isn't the poster's: no pass of theirs.
     assert.doesNotMatch(html, /Made by Underrated Prompts|in total/)
   })
@@ -127,8 +131,8 @@ describe("a prompt's page", () => {
 
   it('a credit with nothing but a name is a whole one', async () => {
     const text = textOf(mainOf(await open(pick({ credit: { authors: [{ name: 'Ben Camp' }] } }))))
-    assert.ok(text.includes('Originally by Ben Camp Posted by'), text)
-    assert.doesNotMatch(text, /View the source|Licence notice/)
+    assert.ok(text.includes('Written by Ben Camp Curated by Underrated Prompts @underrated'), text)
+    assert.doesNotMatch(text, /View source|Licence notice/)
   })
 
   it('has the text once, whoever made it', async () => {
@@ -146,7 +150,9 @@ describe("a prompt's page", () => {
     const html = mainOf(await open(item, [[['creator', 'tester'], page]]))
     assert.match(html, /aria-label="Made by Tester"/)
     assert.match(textOf(html), /1 prompt in total/)
-    assert.doesNotMatch(textOf(html), /Admin choice|Originally by|Posted by/)
+    // Their tag: who posted it, and what their page knows about them; no credit.
+    assert.match(textOf(html), /Posted by Tester @tester · .+? 1 prompt · here since Oct 2026/)
+    assert.doesNotMatch(textOf(html), /Admin choice|Written by|Curated by/)
   })
 
   it("a creator's own prompt that the admin picked has their pass and the badge", async () => {
@@ -313,15 +319,15 @@ describe("a skill's page", () => {
     for (const label of ['Copy install', 'Copy: With the skills CLI', 'Copy']) assert.ok(buttons.includes(label), label)
   })
 
-  it('credits its author and links the exact source', async () => {
+  it('credits its author and links the exact source, on its provenance tag', async () => {
     const html = mainOf(await open(item))
     const text = textOf(html)
-    assert.ok(text.includes('Originally by @ann · ann/things on GitHub · MIT licence'), text)
-    assert.ok(text.includes('From skills/one/SKILL.md at 77d64de. The whole file, word for word.'), text)
+    assert.ok(text.includes('Written by @ann Published in ann/things on GitHub · skills/one/ SKILL.md @ 77d64de'), text)
+    assert.ok(text.includes('The whole file, word for word.'), text)
     const source = linksIn(html).filter((link) => link.href === item.credit!.sourceUrl)
     assert.deepEqual(
       source.map((link) => link.text),
-      ['ann/things', 'skills/one/SKILL.md', 'View the source'],
+      ['skills/one/ SKILL.md @ 77d64de', 'View source'],
     )
     assert.ok(source.every((link) => link.rel === 'noopener noreferrer'))
   })
@@ -338,8 +344,8 @@ describe("a skill's page", () => {
 
   it('a skill without a credit names who posted it', async () => {
     const html = mainOf(await open(skill({ credit: undefined, adminChoice: undefined })))
-    assert.match(textOf(html), /By Underrated Prompts @underrated/)
-    assert.doesNotMatch(textOf(html.split('More skills')[0]!), /Originally by|Admin choice/)
+    assert.match(textOf(html), /Curated by Underrated Prompts @underrated/)
+    assert.doesNotMatch(textOf(html.split('More skills')[0]!), /Written by|Admin choice/)
   })
 
   it('shows the controls to the admin only', async () => {

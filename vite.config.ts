@@ -11,7 +11,8 @@ import { bootFirst } from './vite.boot.ts'
  */
 function contentSecurityPolicy(env: Record<string, string>): Plugin {
   const connect = ["'self'"]
-  const images = ["'self'", 'data:', 'blob:']
+  // (GitHub: the faces on a provenance tag. A picture at github.com/<handle>.png is sent from avatars.githubusercontent.com.)
+  const images = ["'self'", 'data:', 'blob:', 'https://github.com', 'https://avatars.githubusercontent.com']
   if (env.VITE_API_MODE === 'live') {
     // Uploads go straight to the private bucket; review links to private images point there too.
     const uploads = env.VITE_UPLOADS_ORIGIN || 'https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com'

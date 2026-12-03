@@ -203,7 +203,8 @@ describe('on its page', () => {
       const html = mainOf(await pages[kind](0))
       assert.equal(gallery(html), '')
       assert.doesNotMatch(html, /<dialog aria-label="Images|aria-label="Enlarge|more image/)
-      assert.deepEqual(picturesIn(html), [])
+      // (The faces on its provenance tag aren't its pictures.)
+      assert.deepEqual(picturesIn(html).filter(({ src }) => !src.startsWith('https://github.com/')), [])
     })
   }
 

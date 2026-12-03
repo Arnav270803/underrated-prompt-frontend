@@ -10,6 +10,7 @@ import { TYPE_BY_ID } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { formatDate, timeAgo } from '@/lib/format'
 import { tiedDashes, type TitleSize, titleSize } from '@/lib/titles'
+import { BESIDE } from './column'
 
 /* ---------------------------------------------------------------- the masthead */
 
@@ -78,13 +79,15 @@ export const TITLE_SIZES: Record<TitleSize, string> = {
 /** What it says under the title sits closer to a short one, which has nothing below its line. */
 const DECK_GAP: Record<TitleSize, string> = { xl: 'mt-3 sm:mt-4', lg: 'mt-3.5 sm:mt-5', md: 'mt-3.5 sm:mt-5', sm: 'mt-3.5 sm:mt-5' }
 
-export function Masthead({ title, deck }: { title: string; deck: string }) {
+/** The title, what it does, and (`tag`) the provenance tag beside that. */
+export function Masthead({ title, deck, tag }: { title: string; deck: string; tag?: ReactNode }) {
   const size = titleSize(title)
   return (
-    <>
-      <h1 className={cn('break-words font-serif font-normal text-fg', TITLE_SIZES[size])}>{tiedDashes(title)}</h1>
+    <div className={tag ? BESIDE : undefined}>
+      <h1 className={cn('break-words font-serif font-normal text-fg min-[860px]:col-span-2', TITLE_SIZES[size])}>{tiedDashes(title)}</h1>
       <p className={cn('max-w-[35em] break-words text-[17px] leading-normal text-pretty text-fg-2 sm:text-[20px]', DECK_GAP[size])}>{deck}</p>
-    </>
+      {tag}
+    </div>
   )
 }
 

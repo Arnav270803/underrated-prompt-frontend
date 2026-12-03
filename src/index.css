@@ -28,6 +28,19 @@
 }
 
 /*
+ * The typewriter of the provenance tag, and nothing else: Courier Prime, Latin, as it is (OFL-courier-prime.txt beside it).
+ * Every character of it is as wide as Courier New's, so a line keeps its length when it swaps in.
+ */
+@font-face {
+  font-family: "Courier Prime";
+  src: url("./assets/fonts/courier-prime-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/*
  * Design tokens: the Ember theme, a warm near-black ramp under the brand orange.
  *
  * Every text colour passes WCAG AA for small text (4.5:1) on every surface it is used on; `npm test` computes the
@@ -38,6 +51,7 @@
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-serif: "Instrument Serif", "Instrument Serif Fallback", "Instrument Serif Fallback 2", Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-typewriter: "Courier Prime", "Courier New", Courier, ui-monospace, monospace;
 
   --color-ink: #120c08; /* page */
   --color-ink-2: #150f0a; /* sidebar */
@@ -211,4 +225,507 @@
 /* Fades the bottom of clipped text previews. */
 @utility fade-bottom {
   mask-image: linear-gradient(to bottom, black 70%, transparent);
+}
+
+/*
+ * The provenance tag (components/detail/ProvenanceTag.tsx): a cream paper luggage tag on a string, tilted a little, that
+ * turns over. Paper is paper in either theme. What is around it (its shadow, the string) follows the page's colour scheme
+ * through light-dark(), so a light page needs nothing but `color-scheme: light` (the site itself is dark).
+ *
+ * The stage takes the size of the side that is up (the component measures both). Turning to the back, the stage grows
+ * first and the back comes up into it; turning to the front, the front comes up first and the stage shrinks after it. Its
+ * width changes at half way, when the card is edge on. So nothing below is ever covered: it moves.
+ */
+@layer components {
+  .prov {
+    --paper: #f5ecda;
+    --paper-2: #ecdfc4;
+    --paper-ink: #2a2118;
+    --paper-muted: #574636;
+    --paper-quiet: #65513f;
+    --paper-accent: #963f16;
+    --paper-dot: #e0651f;
+    --paper-rule: #d3bf9c;
+    --string: #cdb38d;
+    --shadow-near: rgb(0 0 0 / 0.42);
+    --shadow-far: rgb(0 0 0 / 0.5);
+    /* On a light page, paper needs an edge. */
+    --edge: transparent;
+    --turn: 0.64s;
+    --half: 0.32s;
+    --tilt: -3deg;
+    --side: min(358px, 100cqw);
+    container-type: inline-size;
+    display: flex;
+    align-self: start;
+    justify-content: flex-end;
+    padding: 26px 22px 22px 0;
+  }
+
+  @supports (color: light-dark(#000, #fff)) {
+    .prov {
+      --string: light-dark(#8c6c47, #cdb38d);
+      --shadow-near: light-dark(rgb(88 58 28 / 0.2), rgb(0 0 0 / 0.42));
+      --shadow-far: light-dark(rgb(88 58 28 / 0.17), rgb(0 0 0 / 0.5));
+      --edge: light-dark(rgb(88 58 28 / 0.3), transparent);
+    }
+  }
+
+  .prov-stage {
+    position: relative;
+    flex: none;
+    transform: rotate(var(--tilt));
+    transform-origin: 100% 0;
+    perspective: 1600px;
+    transition:
+      width 0s linear var(--half),
+      height 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+
+  .prov[data-side="front"] .prov-stage {
+    transition:
+      width 0s linear var(--half),
+      height 0.3s cubic-bezier(0.3, 0.7, 0.2, 1) var(--half);
+  }
+
+  .prov-card {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition: transform var(--turn) cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .prov[data-side="back"] .prov-card {
+    transform: rotateY(180deg);
+  }
+
+  .prov-side {
+    position: absolute;
+    top: 0;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+
+  /*
+   * Both sides hang from the right. The one that is down may be wider than the card for the moment, and then it reaches out
+   * to the left, where it can't make the page scroll. (Turned over, the card is as wide as the back.)
+   */
+  .prov-side--front {
+    right: 0;
+    width: max-content;
+    max-width: var(--side);
+  }
+
+  .prov-side--back {
+    right: 0;
+    width: var(--side);
+    transform: rotateY(180deg);
+  }
+
+  /* Until it has been measured, the front holds the place. */
+  .prov:not([data-measured]) .prov-card,
+  .prov:not([data-measured]) .prov-side--front {
+    position: relative;
+  }
+
+  /* ------------------------------------------------ the paper */
+
+  .prov-paper {
+    --hole-x: calc(100% - 24px);
+    --hole-y: 50%;
+    position: relative;
+    isolation: isolate;
+    display: block;
+    color: var(--paper-ink);
+    font-family: var(--font-typewriter);
+    text-align: left;
+  }
+
+  /* The card itself, under what is written on it, with its shadow. */
+  .prov-sheet {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    filter: drop-shadow(0 0 0.6px var(--edge)) drop-shadow(0 1px 1px var(--shadow-near)) drop-shadow(0 12px 18px var(--shadow-far));
+    pointer-events: none;
+  }
+
+  /* Cut at the eyelet's end, with a hole in it. */
+  .prov-sheet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .27 0 0 0 0 .17 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      linear-gradient(172deg, var(--paper) 35%, var(--paper-2));
+    clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
+    -webkit-mask: radial-gradient(circle 6px at var(--hole-x) var(--hole-y), transparent 96%, #000);
+    mask: radial-gradient(circle 6px at var(--hole-x) var(--hole-y), transparent 96%, #000);
+  }
+
+  /* The eyelet's ring. */
+  .prov-sheet::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--hole-x) - 10px);
+    top: calc(var(--hole-y) - 10px);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle closest-side, transparent 60%, #b0915f 63%, #dcc6a0 78%, #b0915f 96%, transparent);
+  }
+
+  .prov-string {
+    position: absolute;
+    left: calc(var(--hole-x) - 5px);
+    top: calc(var(--hole-y) - 60px);
+    overflow: hidden;
+    fill: none;
+    stroke: var(--string);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to top, #000 55%, transparent 98%);
+    mask-image: linear-gradient(to top, #000 55%, transparent 98%);
+    filter: drop-shadow(0 1px 0.5px var(--shadow-near));
+  }
+
+  .prov-string ellipse {
+    fill: var(--string);
+    stroke: none;
+  }
+
+  .prov-string-behind {
+    opacity: 0.65;
+  }
+
+  /* ------------------------------------------------ the front */
+
+  .prov-hit {
+    display: block;
+    width: 100%;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+
+  .prov-hit:focus-visible {
+    outline: none;
+  }
+
+  .prov-hit:focus-visible .prov-paper,
+  .prov-paper--back:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+    border-radius: 6px;
+  }
+
+  .prov-paper--front {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 80px;
+    padding: 22px 46px 22px 18px;
+    transition: transform 0.2s ease;
+  }
+
+  @media (hover: hover) {
+    .prov-hit:hover .prov-paper {
+      transform: translateY(-2px);
+    }
+  }
+
+  .prov-number {
+    font-size: 15px;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+  }
+
+  /* "No. E9vDHtzyTP ·" and the licence: two pieces that keep together, for a line each if they must. */
+  .prov-number > span {
+    white-space: nowrap;
+  }
+
+  .prov-faces {
+    display: flex;
+    flex: none;
+  }
+
+  .prov-avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #d6c3a1;
+    box-shadow: 0 0 0 2px var(--paper);
+    color: #fbf4e6;
+    font: 600 12px/1 var(--font-sans);
+    letter-spacing: 0.02em;
+  }
+
+  .prov-avatar + .prov-avatar {
+    margin-left: -9px;
+  }
+
+  /* The first one on top. */
+  .prov-avatar:nth-child(1) { z-index: 4; }
+  .prov-avatar:nth-child(2) { z-index: 3; }
+  .prov-avatar:nth-child(3) { z-index: 2; }
+  .prov-avatar:nth-child(4) { z-index: 1; }
+
+  .prov-avatar[data-tone="0"] { background: #a24e2c; }
+  .prov-avatar[data-tone="1"] { background: #5f6b3c; }
+  .prov-avatar[data-tone="2"] { background: #45657a; }
+  .prov-avatar[data-tone="3"] { background: #8a6a26; }
+  .prov-avatar[data-tone="4"] { background: #74466a; }
+
+  .prov-avatar--more {
+    background: #4a3a2b;
+  }
+
+  /* Under the paper, on the page. */
+  .prov-hint {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    width: 100%;
+    margin-top: 8px;
+    padding-right: 28px;
+    color: var(--color-faint);
+    font: 12px/1.4 var(--font-typewriter);
+    letter-spacing: 0.02em;
+    cursor: pointer;
+  }
+
+  .prov-hit:hover .prov-hint,
+  .prov-hint--back:hover {
+    color: var(--color-fg-2);
+  }
+
+  /* ------------------------------------------------ the back */
+
+  .prov-paper--back {
+    --hole-y: 38px;
+    padding: 18px 16px 18px 20px;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  /* Room for the eyelet, which the text goes round. */
+  .prov-eyelet-room {
+    float: right;
+    width: 30px;
+    height: 42px;
+    margin-left: 4px;
+  }
+
+  .prov-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .prov-step {
+    position: relative;
+    padding-left: 22px;
+    overflow-wrap: anywhere;
+  }
+
+  .prov-step + .prov-step {
+    margin-top: 10px;
+  }
+
+  /* An orange dot on the first line of each, joined by a thin line. */
+  .prov-step::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: calc(0.75em - 4px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--paper-dot);
+    box-shadow: 0 0 0 2.5px var(--paper);
+  }
+
+  .prov-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 5.5px;
+    top: calc(0.75em + 5px);
+    width: 1px;
+    height: 100%;
+    background: var(--paper-rule);
+  }
+
+  .prov-note {
+    margin-top: 14px;
+    color: var(--paper-muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .prov-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 18px;
+    margin-top: 12px;
+    font-size: 13px;
+  }
+
+  .prov-link {
+    text-decoration: underline;
+    text-decoration-color: rgb(150 63 22 / 0.38);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    transition: color 0.15s ease;
+  }
+
+  .prov-link:hover {
+    color: var(--paper-accent);
+    text-decoration-color: var(--paper-accent);
+  }
+
+  .prov-away,
+  .prov-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--paper-accent);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .prov-away:hover,
+  .prov-more:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .prov-more {
+    cursor: pointer;
+  }
+
+  .prov-quiet,
+  .prov-folders {
+    color: var(--paper-quiet);
+  }
+
+  .prov-notice {
+    max-height: 200px;
+    margin-top: 10px;
+    padding-left: 12px;
+    overflow-y: auto;
+    border-left: 1px solid var(--paper-rule);
+    color: var(--paper-muted);
+    font-size: 12px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    scrollbar-color: var(--paper-rule) transparent;
+  }
+
+  .prov-paper :focus-visible {
+    outline-color: var(--paper-accent);
+  }
+
+  /* On a touch screen there is more of a link to hit than there is to see. */
+  @media (pointer: coarse) {
+    .prov-link {
+      padding-block: 6px;
+    }
+
+    .prov-links > * {
+      min-height: 36px;
+    }
+
+    .prov-hint {
+      min-height: 44px;
+    }
+
+    .prov-hint {
+      margin-top: 0;
+    }
+  }
+
+  /* ------------------------------------------------ a phone: under what it does, near the full width */
+
+  @media (width < 40rem) {
+    .prov {
+      --side: calc(100cqw - 30px);
+      justify-content: flex-start;
+      padding: 24px 0 20px;
+    }
+
+    .prov-side--front {
+      width: var(--side);
+    }
+
+    .prov-paper--front {
+      gap: 12px;
+      min-height: 70px;
+      padding: 18px 44px 18px 16px;
+    }
+
+    .prov-number {
+      font-size: 14px;
+    }
+
+    .prov-avatar {
+      width: 30px;
+      height: 30px;
+    }
+
+    .prov-paper--back {
+      padding: 16px 14px 16px 16px;
+      font-size: 13px;
+    }
+
+    .prov-note,
+    .prov-notice {
+      font-size: 12px;
+    }
+  }
+
+  /* ------------------------------------------------ less motion: the sides cross-fade, nothing turns or slides */
+
+  @media (prefers-reduced-motion: reduce) {
+    .prov-stage,
+    .prov[data-side="front"] .prov-stage,
+    .prov-card,
+    .prov-paper--front {
+      transition: none;
+    }
+
+    .prov[data-side="back"] .prov-card,
+    .prov-side--back {
+      transform: none;
+    }
+
+    .prov-side {
+      transition:
+        opacity 0.22s ease,
+        visibility 0s linear;
+    }
+
+    .prov[data-side="back"] .prov-side--front,
+    .prov[data-side="front"] .prov-side--back {
+      opacity: 0;
+      visibility: hidden;
+      transition:
+        opacity 0.22s ease,
+        visibility 0s linear 0.22s;
+    }
+
+    .prov-hit:hover .prov-paper {
+      transform: none;
+    }
+  }
 }

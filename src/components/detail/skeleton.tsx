@@ -1,7 +1,7 @@
 /** A prompt's or a skill's page before there is one: the same lines in the same places, so that nothing jumps. */
 import { cn } from '@/lib/cn'
 import { Bone, BoneLine, Loading } from '../ui/skeleton'
-import { COLUMN } from './column'
+import { BESIDE, COLUMN } from './column'
 
 const SECTION = ['96%', '88%', '93%', '61%', '90%', '78%']
 
@@ -17,26 +17,28 @@ export function DetailSkeleton({ kind }: { kind: 'prompt' | 'skill' }) {
         <BoneLine className="h-6" bone="h-3 w-[92px]" />
         <BoneLine className={cn('ml-auto h-6', prompt && 'max-sm:ml-0 max-sm:basis-full')} bone="h-3 w-[92px]" />
       </div>
-      {/* The title: the two lines of a prompt's, the one of a skill's */}
-      {prompt ? (
-        <div className="mt-5 sm:mt-8">
-          <BoneLine className="h-[45px] sm:h-[63px] lg:h-[80px]" bone="h-[70%] w-[88%]" />
-          <BoneLine className="h-[45px] sm:h-[63px] lg:h-[80px]" bone="h-[70%] w-[54%]" />
+      <div className={BESIDE}>
+        {/* The title: the two lines of a prompt's, the one of a skill's */}
+        {prompt ? (
+          <div className="mt-5 sm:mt-8 min-[860px]:col-span-2">
+            <BoneLine className="h-[45px] sm:h-[63px] lg:h-[80px]" bone="h-[70%] w-[88%]" />
+            <BoneLine className="h-[45px] sm:h-[63px] lg:h-[80px]" bone="h-[70%] w-[54%]" />
+          </div>
+        ) : (
+          <BoneLine className="mt-6 h-[63px] sm:mt-9 sm:h-[94px] min-[860px]:col-span-2 lg:h-[110px]" bone="h-[70%] w-[62%] sm:w-[46%]" />
+        )}
+        {/* What it does: beside the tag, on more lines */}
+        <div className={prompt ? 'mt-3.5 sm:mt-5' : 'mt-3 sm:mt-4'}>
+          <BoneLine className="h-[25.5px] sm:h-[30px]" bone="h-3.5 w-[92%] sm:w-[78%] min-[860px]:w-[94%]" />
+          <BoneLine className="h-[25.5px] sm:hidden min-[860px]:flex min-[860px]:h-[30px]" bone="h-3.5 w-[46%] min-[860px]:w-[58%]" />
         </div>
-      ) : (
-        <BoneLine className="mt-6 h-[63px] sm:mt-9 sm:h-[94px] lg:h-[110px]" bone="h-[70%] w-[62%] sm:w-[46%]" />
-      )}
-      {/* What it does */}
-      <div className={prompt ? 'mt-3.5 sm:mt-5' : 'mt-3 sm:mt-4'}>
-        <BoneLine className="h-[25.5px] sm:h-[30px]" bone="h-3.5 w-[92%] sm:w-[78%]" />
-        <BoneLine className="h-[25.5px] sm:hidden" bone="h-3.5 w-[46%]" />
-      </div>
-      {/* Whose */}
-      <div className="mt-[18px] sm:mt-[30px]">
-        <BoneLine className="h-[27px] sm:h-[25.6px]" bone="h-3.5 w-[86%] sm:w-[62%]" />
-        <BoneLine className="mt-1.5 h-[21.6px] sm:mt-0 sm:h-[24.3px]" bone="h-3 w-[72%] sm:w-[58%]" />
-        <BoneLine className="mt-0.5 h-[21.6px] sm:mt-0 sm:h-[24.3px]" bone="h-3 w-[58%] sm:w-[36%]" />
-        <BoneLine className="h-11 sm:hidden" bone="h-3 w-full" />
+        {/* The provenance tag, front up */}
+        <div className="flex items-start justify-end pb-[22px] pr-[22px] pt-[26px] max-sm:justify-start max-sm:pb-5 max-sm:pr-0 max-sm:pt-6">
+          <span aria-hidden className="block w-[300px] max-sm:w-[calc(100%-30px)]">
+            <Bone className="h-20 origin-top-right -rotate-3 rounded-[4px] max-sm:h-[70px]" />
+            <BoneLine className="mt-2 h-[17px] justify-end pr-7 pointer-coarse:mt-0 pointer-coarse:h-11" bone="h-2.5 w-[120px]" />
+          </span>
+        </div>
       </div>
       {/* The rail */}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-y border-line py-1 sm:mt-[30px] sm:py-3">

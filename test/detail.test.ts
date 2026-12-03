@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, afterEach, before, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { creditByline, sourceLabel } from '../src/contract/credit.ts'
+import { authorList, type CreditDetail, licenseLabel, sourceLabel } from '../src/contract/credit.ts'
 import type { ItemKind, Prompt, SkillDetail } from '../src/lib/api/types.ts'
 import { tiedDashes, titleSize } from '../src/lib/titles.ts'
 import { type Data, textOf } from './support/app.ts'
@@ -39,7 +39,10 @@ const open = (kind: ItemKind, one: Prompt | SkillDetail, data: Data = []) =>
   ])
 const main = () => document.querySelector('main')!
 const texts = (selector: string) => all(selector, main()).map((element) => textOf(element.innerHTML))
-const byline = () => all('[role="group"][aria-label="Credit"]', main())[0]
+/** The provenance tag's back: everything it says. */
+const provenance = () => all('[role="group"][aria-label="Provenance"]', main())[0]
+/** Text as it reads, with no space where the page has none. */
+const said = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim()
 
 /* ---------------------------------------------------------------- the masthead */
 
@@ -90,8 +93,8 @@ describe('a title', () => {
 
 /* ---------------------------------------------------------------- the byline */
 
-describe('the byline', () => {
-  const cases = {
+describe('the provenance tag', () => {
+  const cases: Record<string, CreditDetail> = {
     'everything there is': credit(),
     'several authors': credit({ authors: [{ name: 'ann', url: 'https://github.com/ann' }, { name: 'Ben' }, { name: 'cy', url: 'https://github.com/cy' }] }),
     'a site that is not GitHub': credit({ sourceUrl: 'https://example.org/prompts/one', license: 'CC0-1.0' }),
@@ -101,29 +104,33 @@ describe('the byline', () => {
   }
   for (const kind of KINDS) {
     for (const [what, whose] of Object.entries(cases)) {
-      it(`on a ${kind}, ${what}: in the words the link previews have`, async () => {
+      it(`on a ${kind}, ${what}: says on its back all that the link previews say`, async () => {
         await open(kind, item(kind, { credit: whose }))
-        const line = textOf(byline()!.querySelector('p')!.innerHTML)
-        assert.equal(line, creditByline(whose))
-        // It isn't a box with a sign in it.
-        assert.ok(!/\bborder\b|bg-|rounded-\[20px\]/.test(byline()!.className), byline()!.className)
-        assert.equal(all('svg', byline()!.querySelector('p')!).length, 0)
+        const back = said(provenance()!)
+        // The link previews' byline: "Originally by @ann · ann/things on GitHub · MIT licence".
+        assert.ok(back.includes(`Written by ${authorList(whose.authors)}`), back)
+        const where = sourceLabel(whose.sourceUrl)
+        if (where) assert.ok(back.includes(where), `${where} in ${back}`)
+        if (whose.license) assert.ok(back.includes(licenseLabel(whose.license)), back)
+        // Whoever posted it here: somebody who isn't the site's own account posts, rather than curates.
+        assert.ok(back.includes('Posted by Tester @tester'), back)
+        // None of it is in the header's text any more: it is all on the tag.
+        assert.equal(all('[role="group"][aria-label="Credit"]', main()).length, 0)
       })
     }
 
-    it(`on a ${kind}, leads to the author, the exact file and the licence, all off the site`, async () => {
+    it(`on a ${kind}, leads to the author, the repository, the exact file and the licence, all off the site`, async () => {
       const whose = credit()
       await open(kind, item(kind, { credit: whose }))
-      const links = all<HTMLAnchorElement>('a', byline()!).map((link) => [nameOf(link), link.getAttribute('href'), link.getAttribute('rel')])
+      const links = all<HTMLAnchorElement>('a', provenance()!).map((link) => [said(link), link.getAttribute('href'), link.getAttribute('rel')])
       const away = 'noopener noreferrer'
       assert.deepEqual(links, [
         ['@ann', 'https://github.com/ann', away],
-        ['ann/things', whose.sourceUrl, away],
-        ['MIT licence', whose.licenseUrl, away],
-        ['skills/one/SKILL.md', whose.sourceUrl, away],
-        ['View the source', whose.sourceUrl, away],
-        ['Licence', whose.licenseUrl, away],
+        ['ann/things', 'https://github.com/ann/things', away],
+        ['skills/one/SKILL.md @ 77d64de', whose.sourceUrl, away],
         [author.displayName, `/u/${author.handle}`, null],
+        ['View source', whose.sourceUrl, away],
+        ['MIT licence', whose.licenseUrl, away],
       ])
     })
 
@@ -141,34 +148,33 @@ describe('the byline', () => {
   }
 
   it('without a notice has nothing to open, without a source nothing to view', async () => {
-    await open('prompt', item('prompt', { credit: { authors: [{ name: 'Ben Camp' }] } }))
-    assert.equal(textOf(byline()!.innerHTML), 'Originally by Ben Camp Posted by Tester @tester')
+    await open('prompt', item('prompt', { credit: { authors: [{ name: 'Ben Camp' }] }, author: { handle: 'underrated', displayName: 'Underrated Prompts' } }))
+    assert.match(textOf(provenance()!.innerHTML), /^Written by Ben Camp Curated by Underrated Prompts @underrated · \S/)
+    assert.equal(all('button', provenance()!).length, 0)
   })
 
-  it('breaks "owner/name" after the slash only', async () => {
+  it('breaks "owner/name" after the slash only, unless a part of it is too long for a phone', async () => {
     await open('prompt', item('prompt', { credit: credit() }))
-    const repo = all('a', byline()!).find((link) => nameOf(link) === 'ann/things')!
-    assert.match(repo.innerHTML, /whitespace-nowrap[^>]*>ann\/<wbr[^>]*whitespace-normal[^>]*>things</)
+    const repo = all('a', provenance()!).find((link) => said(link) === 'ann/things')!
+    assert.match(repo.innerHTML, /^<span class="whitespace-nowrap">ann\/<wbr class="whitespace-normal">things<\/span>$/)
     // Too long for that: wherever it has to.
     const long = credit({ sourceUrl: `https://github.com/ann/${'x'.repeat(40)}/blob/${COMMIT}/a.md` })
     await open('prompt', item('prompt', { credit: long }))
-    assert.ok(!/whitespace-nowrap/.test(all('a', byline()!).find((link) => nameOf(link).startsWith('ann/x'))!.innerHTML))
+    assert.ok(!/whitespace-nowrap/.test(all('a', provenance()!).find((link) => said(link).startsWith('ann/x'))!.innerHTML))
   })
 
-  it("of a creator's own prompt is their name, and their pass is further down", async () => {
+  it("of a creator's own prompt names them, with what their page knows, and their pass is further down", async () => {
     await open('prompt', item('prompt'))
-    const text = textOf(main().innerHTML)
-    assert.equal(byline(), undefined)
-    assert.match(text, /By Tester @tester · 3 prompts · here since Oct 2026/)
+    assert.match(said(provenance()!), /^Posted by Tester @tester · .+3 prompts · here since Oct 2026$/)
     const pass = all('section[aria-label="Made by Tester"]', main())
     assert.equal(pass.length, 1)
     const order = (element: Element) => [...main().querySelectorAll('*')].indexOf(element)
     assert.ok(order(pass[0]!) > order(all('#the-prompt', main())[0]!))
   })
 
-  it("of a creator's own skill is their name", async () => {
+  it("of a creator's own skill names them", async () => {
     await open('skill', item('skill', { credit: undefined }))
-    assert.match(textOf(main().innerHTML), /By Tester @tester/)
+    assert.match(said(provenance()!), /^Posted by Tester @tester · /)
   })
 })
 

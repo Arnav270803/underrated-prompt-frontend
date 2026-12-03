@@ -4,9 +4,9 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { AdminChoiceButton, AdminStrip, EditCreditButton } from '@/components/admin/curation'
 import { ImagesButton } from '@/components/admin/images'
 import { RemovePromptButton } from '@/components/admin/moderation'
-import { CreatorByline, CreditByline } from '@/components/credit/CreditByline'
 import { COLUMN } from '@/components/detail/column'
 import { Kicker, Masthead, Part, Rail, Tag } from '@/components/detail/parts'
+import { ProvenanceTag } from '@/components/detail/ProvenanceTag'
 import { DetailSkeleton } from '@/components/detail/skeleton'
 import { DeleteItemButton } from '@/components/item/DeleteItem'
 import { CreatorCard } from '@/components/profile/CreatorCard'
@@ -30,9 +30,10 @@ import { useCreator, useFeed, useIsAdmin, useIsOwn, usePrompt, useRelated } from
 import { recordUsed } from '@/lib/metrics'
 import { moreLists, others, pagePictures, totalsNow } from '@/lib/prompt-page'
 import { idFromSlugParam, parseSampleOutput, promptPath } from '@/lib/prompt-utils'
-import { preloadSerif } from '@/lib/serif'
+import { preloadSerif, preloadTypewriter } from '@/lib/serif'
 
 preloadSerif()
+preloadTypewriter()
 
 export default function PromptPage() {
   const { slug = '' } = useParams()
@@ -98,8 +99,7 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
             </Tag>
           ))}
         </Kicker>
-        <Masthead title={prompt.title} deck={prompt.whatItDoes} />
-        {credit ? <CreditByline credit={credit} author={prompt.author} /> : <CreatorByline author={prompt.author} page={page} />}
+        <Masthead title={prompt.title} deck={prompt.whatItDoes} tag={<ProvenanceTag item={prompt} creator={page} />} />
       </header>
 
       <Rail many stats={<PageStats stats={prompt.stats} more={[{ label: 'Copies', value: prompt.stats.copies }]} />}>
