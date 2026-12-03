@@ -204,6 +204,12 @@ describe('the paper', () => {
     assert.match(block, /--shadow-far: light-dark\(/)
   })
 
+  it('hides the side that is down for good, from half way: an engine that draws a turned card flat shows no mirror', () => {
+    assert.match(block, /\.prov\[data-side="front"\] \.prov-side--back,\s*\.prov\[data-side="back"\] \.prov-side--front \{\s*opacity: 0;\s*visibility: hidden;\s*transition:\s*opacity 0s linear var\(--half\),\s*visibility 0s linear var\(--half\);/)
+    // The side that comes up is there at once (it takes the focus), and clear from half way.
+    assert.match(block, /\.prov-side \{[^}]*transition:\s*opacity 0s linear var\(--half\),\s*visibility 0s;/)
+  })
+
   it('crossfades where less motion is asked for: nothing turns', () => {
     const reduced = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'))
     assert.match(reduced, /\.prov\[data-side="back"\] \.prov-card,\s*\.prov-side--back \{\s*transform: none;/)

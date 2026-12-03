@@ -299,11 +299,28 @@
     transform: rotateY(180deg);
   }
 
+  /*
+   * The side that is down is hidden twice over: by its back face, and (from half way, when the card is edge on) for good,
+   * for an engine that draws a turned card flat. The side that comes up is there at once, so that it can have the focus,
+   * but clear only from half way.
+   */
   .prov-side {
     position: absolute;
     top: 0;
     -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
+    transition:
+      opacity 0s linear var(--half),
+      visibility 0s;
+  }
+
+  .prov[data-side="front"] .prov-side--back,
+  .prov[data-side="back"] .prov-side--front {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0s linear var(--half),
+      visibility 0s linear var(--half);
   }
 
   /*
