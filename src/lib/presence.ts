@@ -5,6 +5,7 @@ import { ApiError, api, type SiteStats } from './api'
 import { qk } from './hooks/keys'
 import { eventsSent, eventsWaiting, nextEvents, putBackEvents, takeEvents, whenFull } from './metrics'
 import { readJSON, writeJSON } from './storage'
+import { firstTouchSource, pingDone, pingDue, type SourceStore } from './source'
 import { getVisitorId, visitorIdentity } from './visitor'
 
 /**
@@ -39,6 +40,22 @@ const MAX_BEACONS = 4
 
 const BEAT_KEY = 'up:beat'
 const LOCK_NAME = 'up:heartbeat'
+
+/* ---------------------------------------------------------------- where this browser came from */
+
+const sourceStore: SourceStore = {
+  read: (key) => window.localStorage.getItem(key),
+  write: (key, value) => window.localStorage.setItem(key, value),
+}
+const thisPage = () => ({ search: window.location.search, referrer: document.referrer, host: window.location.hostname })
+
+// Read when the app loads, before any navigation can drop ?ref= from the address: first-touch (src/lib/source.ts).
+// (Not where there is no page, as when tests load the app's modules in Node.)
+try {
+  if (typeof document !== 'undefined' && navigator.webdriver !== true) firstTouchSource(sourceStore, thisPage())
+} catch {
+  /* blocked storage: the first heartbeat of the day says it from this page */
+}
 
 /** The last heartbeat, shared by every tab. */
 interface Beat {
@@ -129,10 +146,14 @@ export function sendHeartbeat(queryClient: QueryClient): Promise<void> {
   if (inFlight) return inFlight
   const { id: visitorId, temporary } = visitorIdentity()
   const events = nextEvents(BATCH)
+  // The first heartbeat of each IST day also says where this browser first came from: one ping a day (src/lib/source.ts).
+  const sentAt = Date.now()
+  const source = !temporary && pingDue(sourceStore, sentAt) ? firstTouchSource(sourceStore, thisPage()) : undefined
   inFlight = api
-    .heartbeat({ visitorId, temporary, ...events })
+    .heartbeat({ visitorId, temporary, source, ...events })
     .then((stats) => {
       failedAt = null
+      if (source !== undefined) pingDone(sourceStore, sentAt)
       eventsSent(events)
       const now = Date.now()
       const beat: Beat = {

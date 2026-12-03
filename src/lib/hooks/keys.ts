@@ -18,6 +18,7 @@ export const qk = {
   queue: ['admin-queue'] as const,
   reports: ['admin-reports'] as const,
   avatars: ['admin-avatars'] as const,
+  visitorSources: ['admin-visitors'] as const,
   curation: (query: string) => ['admin-choice', query] as const,
   itemImages: ({ kind, id }: ItemRef) => ['admin-images', kind, id] as const,
 }

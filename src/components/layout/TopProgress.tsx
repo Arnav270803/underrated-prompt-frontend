@@ -10,7 +10,7 @@ export const TOP_PROGRESS = { delay: 200, min: 320, finish: 420 }
 /** What a page can't do without. (Not the counters, the profile, or what is under a page.) */
 const PAGE_DATA = new Set([
   ...['feed', 'trending', 'prompt', 'search-index', 'search-engine', 'skills', 'skill', 'creator'],
-  ...['my-submissions', 'my-skills', 'admin-queue', 'admin-reports', 'admin-avatars', 'admin-choice'],
+  ...['my-submissions', 'my-skills', 'admin-queue', 'admin-reports', 'admin-avatars', 'admin-choice', 'admin-visitors'],
 ])
 
 /** Read for the first time, or one page more of it. What is only being read again is on the screen already. */

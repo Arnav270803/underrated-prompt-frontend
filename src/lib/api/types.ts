@@ -1,5 +1,6 @@
 import type { CreditAuthor, CreditDetail } from '../../contract/credit'
 import type { CreatorSummary } from '../../contract/creator'
+import type { VisitorSourcesResponse } from '../../contract/sources'
 import type { Events } from '../event-log'
 
 /**
@@ -334,6 +335,8 @@ export interface CheckIn extends Events {
   visitorId: string
   /** It keeps no ID, so this one ends with the page: live, but not a visitor. */
   temporary: boolean
+  /** Only with the first heartbeat of an IST day: where it first came from (src/lib/source.ts). */
+  source?: string
 }
 
 /** What the pages call. Two implementations: ./live (the real backend) and ./mock (the in-browser demo). */
@@ -376,6 +379,8 @@ export interface Api {
   reject(item: ItemRef, reason: string): Promise<void>
   remove(id: string, reason: string): Promise<void>
   getReports(): Promise<ReportItem[]>
+  /** Admin: unique visitors by first-touch source, and returning visitors. */
+  getVisitorSources(): Promise<VisitorSourcesResponse>
   resolveReport(id: string, action: 'dismiss' | 'actioned'): Promise<void>
   /** Creators' pictures, newest first: they go up without a review. */
   getAvatars(): Promise<AvatarItem[]>

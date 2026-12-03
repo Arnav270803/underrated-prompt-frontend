@@ -27,7 +27,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 const DEMO_SESSION_KEY = 'up:demo-session'
-const PRIVATE_QUERIES = ['me', 'my-submissions', 'admin-queue', 'admin-reports', 'admin-avatars', 'admin-choice']
+const PRIVATE_QUERIES = ['me', 'my-submissions', 'admin-queue', 'admin-reports', 'admin-avatars', 'admin-choice', 'admin-visitors']
 
 function initialSession(): Session | null {
   if (AUTH_MODE === 'mock') {

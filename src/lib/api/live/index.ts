@@ -28,6 +28,7 @@ import {
   type Submission as ServerSubmission,
   type TrendingFile,
   type UploadSlotResponse,
+  type VisitorSourcesResponse,
 } from '@/contract'
 import {
   ApiError,
@@ -291,8 +292,8 @@ export const liveApi = {
    * POST /api/presence: registers this browser, reports what it saw and used, returns the counters and the pace. The
    * reply also sets the cookie that backs up the browser's ID (src/lib/visitor.ts).
    */
-  async heartbeat({ temporary, seen, used }: CheckIn): Promise<SiteStats> {
-    const body = { seen, used, temporary: temporary || undefined }
+  async heartbeat({ temporary, seen, used, source }: CheckIn): Promise<SiteStats> {
+    const body = { seen, used, temporary: temporary || undefined, source }
     const reply = await call<{ visitors: number; live: number; next: number }>('POST', '/presence', { body })
     return { ...reply, generatedAt: new Date().toISOString() }
   },
@@ -452,6 +453,11 @@ export const liveApi = {
 
   async resolveReport(id: string, action: 'dismiss' | 'actioned'): Promise<void> {
     await call('POST', `/admin/reports/${id}/resolve`, { auth: true, body: { action } })
+  },
+
+  /** GET /api/admin/visitor-sources */
+  async getVisitorSources(): Promise<VisitorSourcesResponse> {
+    return call<VisitorSourcesResponse>('GET', '/admin/visitor-sources', { auth: true })
   },
 
   async getAvatars(): Promise<AvatarItem[]> {

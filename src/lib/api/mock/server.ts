@@ -37,6 +37,7 @@ import {
   type Submission,
   type TrendWindow,
 } from '../types'
+import type { VisitorSourcesResponse } from '../../../contract/sources'
 import { LIMITS } from '../../catalog'
 import { summarize } from '../../creator'
 import { curated } from '../../credit'
@@ -871,6 +872,19 @@ export const mockApi = {
   },
 
   /** GET /api/admin/avatars */
+  /** GET /api/admin/visitor-sources — the demo has no visitors to tell apart. */
+  async getVisitorSources(): Promise<VisitorSourcesResponse> {
+    requireAdmin()
+    await wait(100, 220)
+    const today = new Date(Date.now() + 5.5 * 3_600_000)
+    const daily = Array.from({ length: 14 }, (_, i) => ({
+      day: new Date(today.getTime() + (i - 13) * 86_400_000).toISOString().slice(0, 10),
+      newVisitors: 0,
+      returning: 0,
+    }))
+    return { today: daily[13]!.day, tracked: 0, bySource: [], returning: { allTime: 0, last7d: 0 }, daily }
+  },
+
   async getAvatars(): Promise<AvatarItem[]> {
     requireAdmin()
     await wait(100, 220)

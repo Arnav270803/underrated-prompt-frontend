@@ -112,6 +112,10 @@ export function useAdminReports(enabled: boolean) {
   return useQuery({ queryKey: qk.reports, queryFn: () => api.getReports(), enabled })
 }
 
+export function useVisitorSources(enabled: boolean) {
+  return useQuery({ queryKey: qk.visitorSources, queryFn: () => api.getVisitorSources(), enabled })
+}
+
 export function useAdminAvatars(enabled: boolean) {
   return useQuery({ queryKey: qk.avatars, queryFn: () => api.getAvatars(), enabled })
 }

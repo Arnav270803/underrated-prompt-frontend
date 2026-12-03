@@ -6,6 +6,7 @@ import { AvatarsPanel } from '@/components/admin/AvatarsPanel'
 import { ChoicePanel } from '@/components/admin/ChoicePanel'
 import { BanButton } from '@/components/admin/moderation'
 import { ReportsPanel } from '@/components/admin/ReportsPanel'
+import { VisitorsPanel } from '@/components/admin/VisitorsPanel'
 import { SignInPanel } from '@/components/auth/SignInPanel'
 import { ImageStrip } from '@/components/images/ImageStrip'
 import { HighlightedPrompt, ToolChip, TypeBadge } from '@/components/prompt/bits'
@@ -31,7 +32,7 @@ export default function AdminPage() {
   const { isAdmin, checking } = useIsAdmin()
   const queue = useAdminQueue(isAdmin)
   const reports = useAdminReports(isAdmin)
-  const [tab, setTab] = useState<'queue' | 'reports' | 'choice' | 'photos'>('queue')
+  const [tab, setTab] = useState<'queue' | 'reports' | 'choice' | 'photos' | 'visitors'>('queue')
   const [selected, setSelected] = useState(0)
   const [rejecting, setRejecting] = useState<string | null>(null)
   const moderate = useModerate()
@@ -105,6 +106,7 @@ export default function AdminPage() {
             // (No count: they don't wait for anything.)
             ['choice', 'Admin choice', 0],
             ['photos', 'Photos', 0],
+            ['visitors', 'Visitors', 0],
           ] as const
         ).map(([id, label, count]) => (
           <button
@@ -124,7 +126,9 @@ export default function AdminPage() {
         ))}
       </div>
 
-      {tab === 'photos' ? (
+      {tab === 'visitors' ? (
+        <VisitorsPanel />
+      ) : tab === 'photos' ? (
         <AvatarsPanel />
       ) : tab === 'choice' ? (
         <ChoicePanel />

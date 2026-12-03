@@ -373,8 +373,29 @@ describe("the admin's list", () => {
     const html = await signedInAs('admin', (me) => app.open('/admin', [...me, [['admin-queue'], []], [['admin-reports'], []]]))
     assert.deepEqual(
       buttonsIn(mainOf(html)).map((button) => button.text),
-      ['Waiting for review', 'Reports', 'Admin choice', 'Photos'],
+      ['Waiting for review', 'Reports', 'Admin choice', 'Photos', 'Visitors'],
     )
+  })
+
+  it('shows visitors by source and who comes back', async () => {
+    const { VisitorsPanel } = await app.load<{ VisitorsPanel: ComponentType }>('/src/components/admin/VisitorsPanel.tsx')
+    const daily = Array.from({ length: 14 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, newVisitors: i === 13 ? 2 : 0, returning: i === 13 ? 1 : 0 }))
+    const report = {
+      today: '2026-11-14',
+      tracked: 5,
+      bySource: [
+        { source: 'taaft', allTime: 3, last7d: 2, new7d: 3 },
+        { source: 'direct', allTime: 2, last7d: 1, new7d: 0 },
+      ],
+      returning: { allTime: 4, last7d: 1 },
+      daily,
+    }
+    const text = textOf(app.render(h(VisitorsPanel), [[['admin-visitors'], report]]))
+    assert.match(text, /Visitors tracked 5/)
+    assert.match(text, /Returning, all time 4/)
+    assert.match(text, /Returning, last 7 days 1/)
+    assert.match(text, /taaft 3 2 3 direct 2 1 0/)
+    assert.match(text, /1 returning · 2 new/)
   })
 
   it('switches the flag and edits the credit of prompts and skills alike', async () => {
