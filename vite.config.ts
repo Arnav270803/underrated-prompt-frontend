@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite'
 import { bootFirst } from './vite.boot.ts'
+import { verificationTags } from './vite.seo.ts'
 
 /**
  * Content Security Policy, added to index.html in production builds only.
@@ -64,6 +65,17 @@ function socialMeta(env: Record<string, string>): Plugin {
   }
 }
 
+
+/** Google and Bing site-verification tags, only when a token is set. */
+function siteVerification(env: Record<string, string>): Plugin {
+  return {
+    name: 'underrated:site-verification',
+    transformIndexHtml() {
+      return verificationTags(env)
+    },
+  }
+}
+
 /** With VITE_API_MODE=live, these paths go to the local backend (`npm run dev` in the backend repo). */
 function backendProxy(target: string): Record<string, ProxyOptions> {
   const paths = ['/api', '/data', '/img', '/og', '/sitemap.xml', '/dev-storage', '/dev-auth', '/dev/publish']
@@ -74,7 +86,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const proxy = backendProxy(env.BACKEND_URL || 'http://127.0.0.1:8787')
   return {
-    plugins: [react(), tailwindcss(), contentSecurityPolicy(env), socialMeta(env), bootFirst()],
+    plugins: [react(), tailwindcss(), contentSecurityPolicy(env), socialMeta(env), siteVerification(env), bootFirst()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },

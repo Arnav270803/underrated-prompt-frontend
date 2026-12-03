@@ -46,6 +46,16 @@ With the live backend:
 
 To reset the demo, clear this site's data in your browser (or run `localStorage.clear()` in the console).
 
+
+## Search engines
+
+`public/robots.txt` lets crawlers through, points them at `https://www.uprompt.in/sitemap.xml`, and keeps `/admin` and `/api` out.
+
+To prove the site is yours in Google Search Console or Bing Webmaster Tools, do one of these, then deploy the frontend:
+
+- Paste the HTML-tag token into `.env.local` (gitignored) as `VITE_GOOGLE_SITE_VERIFICATION` and/or `VITE_BING_SITE_VERIFICATION`. The tags appear in `index.html` only when a token is set. The backend's `npm run deploy -- frontend` writes `.env.production.local` but does not overwrite these keys, so `.env.local` is enough.
+- Or drop the HTML verification file (for example `googleXXXXXXXX.html` or `BingSiteAuth.xml`) into `public/`.
+
 ## Where things are
 
 | Path | What |

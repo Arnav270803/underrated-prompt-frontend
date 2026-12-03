@@ -10,6 +10,10 @@ interface ImportMetaEnv {
   readonly VITE_COGNITO_CLIENT_ID?: string
   /** <prefix>.auth.us-east-1.amazoncognito.com */
   readonly VITE_COGNITO_DOMAIN?: string
+  /** Google Search Console HTML-tag token. Empty or unset: the meta tag is not added. */
+  readonly VITE_GOOGLE_SITE_VERIFICATION?: string
+  /** Bing Webmaster Tools msvalidate.01 token. Empty or unset: the meta tag is not added. */
+  readonly VITE_BING_SITE_VERIFICATION?: string
 }
 
 interface ImportMeta {
