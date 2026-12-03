@@ -78,7 +78,7 @@ function siteVerification(env: Record<string, string>): Plugin {
 
 /** With VITE_API_MODE=live, these paths go to the local backend (`npm run dev` in the backend repo). */
 function backendProxy(target: string): Record<string, ProxyOptions> {
-  const paths = ['/api', '/data', '/img', '/og', '/sitemap.xml', '/dev-storage', '/dev-auth', '/dev/publish']
+  const paths = ['/api', '/data', '/img', '/og', '/page', '/sitemap.xml', '/dev-storage', '/dev-auth', '/dev/publish']
   return Object.fromEntries(paths.map((path) => [path, { target, changeOrigin: false }]))
 }
 
