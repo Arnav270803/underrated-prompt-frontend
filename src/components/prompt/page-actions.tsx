@@ -39,6 +39,19 @@ export function ShareLinkButton({ path, title, text }: { path: string; title: st
 
 export function ReportButton({ prompt }: { prompt: Prompt }) {
   const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={railAction('quiet')}>
+        <Flag className="size-4" aria-hidden />
+        Report
+      </button>
+      <ReportDialog open={open} onClose={() => setOpen(false)} prompt={prompt} />
+    </>
+  )
+}
+
+/** Reporting a prompt: by itself, for a button of its own or for an item of its page's "⋯" menu. */
+export function ReportDialog({ open, onClose, prompt }: { open: boolean; onClose: () => void; prompt: Prompt }) {
   const [reason, setReason] = useState(REPORT_REASONS[0] ?? '')
   const [note, setNote] = useState('')
   const report = useReport()
@@ -46,11 +59,7 @@ export function ReportButton({ prompt }: { prompt: Prompt }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={railAction('quiet')}>
-        <Flag className="size-4" aria-hidden />
-        Report
-      </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Report this prompt" description="Reports go to the moderator. Thanks for keeping the site useful.">
+      <Dialog open={open} onClose={onClose} title="Report this prompt" description="Reports go to the moderator. Thanks for keeping the site useful.">
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -58,7 +67,7 @@ export function ReportButton({ prompt }: { prompt: Prompt }) {
               { promptId: prompt.id, reason, note },
               {
                 onSuccess: () => {
-                  setOpen(false)
+                  onClose()
                   setNote('')
                   toast({ title: 'Report sent', description: "We'll take a look.", tone: 'info' })
                 },
@@ -85,7 +94,7 @@ export function ReportButton({ prompt }: { prompt: Prompt }) {
             className={cn(inputClass, 'resize-none py-3')}
           />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setOpen(false)}>
+            <Button variant="ghost" onClick={() => onClose()}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" loading={report.isPending}>

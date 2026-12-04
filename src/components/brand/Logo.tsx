@@ -11,12 +11,13 @@ export function LogoMark({ className }: { className?: string }) {
   )
 }
 
+/** The name beside the mark, as on the home page: the serif, with "Prompts" in orange italic. */
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cn('text-[21px] font-bold leading-[1.06] tracking-[-0.015em] text-fg', className)}>
+    <span className={cn('font-serif text-[25px] font-normal leading-[0.98] tracking-[-0.01em] text-fg', className)}>
       Underrated
       <br />
-      Prompts
+      <span className="italic text-accent">Prompts</span>
     </span>
   )
 }

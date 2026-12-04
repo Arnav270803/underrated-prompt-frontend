@@ -70,6 +70,17 @@ const openPage = (kind: ItemKind, item: Prompt | SkillDetail, who: Who, data: Da
   app.open(pathOf(kind, item), [...dataOf(kind, item), ...as(who), ...data])
 
 const DELETE = /^Delete “/
+/** On an item's page, what only some people do is behind "⋯": open it, if there is one. */
+const MORE = 'More actions'
+async function openMenu() {
+  const more = buttons(MORE)
+  if (more.length) await click(more[0]!)
+}
+/** On an item's page: "⋯", then Delete. */
+async function askToDelete() {
+  await openMenu()
+  await click(button(DELETE))
+}
 const dialog = () => {
   const open = all('dialog').filter((element) => element.hasAttribute('open'))
   assert.equal(open.length, 1, `${open.length} dialogs are open`)
@@ -88,6 +99,7 @@ for (const kind of ['prompt', 'skill'] as const) {
       const offered: Record<string, number> = {}
       for (const who of ['nobody', 'stranger', 'owner', 'admin', 'owner and admin'] as const) {
         await openPage(kind, item, who)
+        await openMenu()
         offered[who] = buttons(DELETE).length
         await app.leave()
         stored.delete('up:demo-session')
@@ -100,12 +112,14 @@ for (const kind of ['prompt', 'skill'] as const) {
       stored.set('up:demo-session', JSON.stringify({ userId: 'u1', email: 'a@example.com', name: 'A', isAdmin: true }))
       const item = newItem(kind)
       await app.open(pathOf(kind, item), [...dataOf(kind, item), [['me', 'u1'], { profile: null, isAdmin: false }]])
+      await openMenu()
       assert.equal(buttons(DELETE).length, 0)
     })
 
     it('of something somebody else made, it is whoever posted it that counts', async () => {
       const item = { ...newItem(kind), credit: credit() }
       await openPage(kind, item, 'owner')
+      await openMenu()
       assert.equal(buttons(DELETE).length, 1)
     })
   })
@@ -184,7 +198,7 @@ describe('the question', () => {
   const open = async (kind: ItemKind = 'prompt', who: Who = 'owner') => {
     const item = newItem(kind)
     const screen = await openPage(kind, item, who)
-    await click(button(DELETE))
+    await askToDelete()
     return { item, screen }
   }
 
@@ -225,15 +239,15 @@ describe('the question', () => {
     await click(button('Cancel', dialog()))
     noDialog()
 
-    await click(button(DELETE))
+    await askToDelete()
     await escape()
     noDialog()
 
-    await click(button(DELETE))
+    await askToDelete()
     await click(dialog())
     noDialog()
     // Inside it, a click closes nothing.
-    await click(button(DELETE))
+    await askToDelete()
     await click(dialog().querySelector('h2')!)
     assert.ok(dialog())
 
@@ -247,6 +261,8 @@ describe('the question', () => {
     answer = () => new Promise<void>((resolve) => (finish = resolve))
     await open()
     await click(button('Delete prompt', dialog()))
+    // (The client says it is under way a moment later, on a timer of its own.)
+    await until('it is under way', () => buttons('Deleting…', dialog()).length === 1)
     const busy = button('Deleting…', dialog())
     assert.equal(busy.getAttribute('aria-busy'), 'true')
     await click(busy)
@@ -293,7 +309,7 @@ describe('after it', () => {
         [['my-submissions', 'u1'], []],
         [['my-skills', 'u1'], []],
       ])
-      await click(button(DELETE))
+      await askToDelete()
       await click(button(`Delete ${kind}`, dialog()))
       await until(`${kind}, ${who}: ${place}`, () => screen.path() === place)
       assert.match(document.body.textContent!, new RegExp(`${kind === 'prompt' ? 'Prompt' : 'Skill'} deleted.*off the site for everyone within a minute or two`))
@@ -363,7 +379,7 @@ describe('after it', () => {
     }
     assert.ok(local.knownIds().has(gone.id))
     const screen = await openPage('prompt', gone, 'owner')
-    await click(button(DELETE))
+    await askToDelete()
     await click(button('Delete prompt', dialog()))
     await until('it is left', () => screen.path() === '/profile')
     assert.ok(!local.knownIds().has(gone.id) && !local.copiedIds.has(gone.id))
@@ -377,7 +393,7 @@ describe('after it', () => {
       throw new Refusal('That prompt was not found.', 404, 'not_found')
     }
     const screen = await openPage('prompt', item, 'owner')
-    await click(button(DELETE))
+    await askToDelete()
     await click(button('Delete prompt', dialog()))
     await until('it is left', () => screen.path() === '/profile')
     assert.ok(stored.get('up:deleted')!.includes(item.id))

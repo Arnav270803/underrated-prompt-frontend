@@ -2,7 +2,6 @@ import { Award, CloudOff, Layers } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { AdminChoiceChip } from '@/components/choice/AdminChoice'
 import { ChipRow, TypeChips } from '@/components/feed/FilterBar'
-import { StatsToggle } from '@/components/prompt/stats'
 import { SkillGrid } from '@/components/skill/SkillCard'
 import { SkillGridSkeleton } from '@/components/skill/SkillGridSkeleton'
 import { Button, buttonClass } from '@/components/ui/Button'
@@ -32,7 +31,6 @@ export default function SkillsPage() {
       <div className="flex items-center gap-2 pb-[13px] sm:gap-3">
         <ChipRow>
           <AdminChoiceChip pressed={filter.choice} onToggle={() => change({ choice: !filter.choice })} />
-          <StatsToggle className="sm:hidden" />
           <TypeChips
             label="Kind of skill"
             type={filter.type}
@@ -40,7 +38,6 @@ export default function SkillsPage() {
             counts={data && countByType(data, filter.choice)}
           />
         </ChipRow>
-        <StatsToggle className="max-sm:hidden" />
       </div>
 
       {isPending ? (

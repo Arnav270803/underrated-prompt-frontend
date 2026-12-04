@@ -15,6 +15,8 @@ const VARIANTS = {
   text: 'min-h-11 gap-2 rounded-md text-[14px] text-fg hover:text-accent sm:min-h-10',
   /** In the corner of a command: just the sign. */
   icon: 'size-11 rounded-[8px] text-muted hover:bg-white/[0.06] hover:text-fg sm:size-10',
+  /** The same, small, at the end of a command on a card. */
+  mini: 'size-7 rounded-[6px] text-muted hover:bg-white/[0.06] hover:text-fg pointer-coarse:size-8',
 } as const
 
 /** Copies something of a skill: a command that installs it, or all of it. Either way it was used. `done`: what to say then. */
@@ -52,7 +54,7 @@ export function CopySkillButton({
   }
 
   const Icon = copied ? Check : Copy
-  const icon = variant === 'icon'
+  const icon = variant === 'icon' || variant === 'mini'
   return (
     <button
       type="button"
@@ -65,7 +67,7 @@ export function CopySkillButton({
         VARIANTS[variant],
       )}
     >
-      <Icon className={variant === 'card' ? 'size-[13px]' : 'size-[17px]'} strokeWidth={2.2} aria-hidden />
+      <Icon className={variant === 'card' || variant === 'mini' ? 'size-[14px]' : 'size-[17px]'} strokeWidth={2.2} aria-hidden />
       {!icon && (copied ? 'Copied' : label)}
     </button>
   )

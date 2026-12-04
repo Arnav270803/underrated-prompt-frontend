@@ -13,20 +13,34 @@ import { useRemovePrompt, useSetBan, useTakeDownAvatar } from '@/lib/hooks/mutat
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Please try again.')
 
-export function RemovePromptButton({
-  promptId,
-  title,
-  defaultReason = '',
-  onRemoved,
-  size = 'md',
-}: {
+interface TakingDown {
   promptId: string
   title: string
   defaultReason?: string
   onRemoved?: () => void
-  size?: 'sm' | 'md'
-}) {
+}
+
+export function RemovePromptButton({ size = 'md', ...props }: TakingDown & { size?: 'sm' | 'md' }) {
   const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button variant="danger" size={size} onClick={() => setOpen(true)}>
+        <EyeOff className="size-4" aria-hidden /> Take down
+      </Button>
+      <TakeDownPromptDialog open={open} onClose={() => setOpen(false)} {...props} />
+    </>
+  )
+}
+
+/** The question with its reason, by itself: for the button above, or for an item of a page's "⋯" menu. */
+export function TakeDownPromptDialog({
+  open,
+  onClose,
+  promptId,
+  title,
+  defaultReason = '',
+  onRemoved,
+}: TakingDown & { open: boolean; onClose: () => void }) {
   const [reason, setReason] = useState(defaultReason)
   const remove = useRemovePrompt()
   const toast = useToast()
@@ -37,7 +51,7 @@ export function RemovePromptButton({
       { id: promptId, reason: reason.trim() },
       {
         onSuccess: () => {
-          setOpen(false)
+          onClose()
           toast({ title: 'Taken down', description: `“${title}” disappears from the site within a minute or two.`, tone: 'info' })
           onRemoved?.()
         },
@@ -48,12 +62,9 @@ export function RemovePromptButton({
 
   return (
     <>
-      <Button variant="danger" size={size} onClick={() => setOpen(true)}>
-        <EyeOff className="size-4" aria-hidden /> Take down
-      </Button>
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={onClose}
         title="Take this prompt down?"
         description="It comes off every page within a minute or two. Its creator keeps it, and sees your reason beside it."
       >
@@ -68,7 +79,7 @@ export function RemovePromptButton({
             autoFocus
           />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setOpen(false)}>
+            <Button variant="ghost" onClick={() => onClose()}>
               Cancel
             </Button>
             <Button type="submit" variant="danger" loading={remove.isPending}>

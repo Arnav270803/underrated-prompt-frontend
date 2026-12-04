@@ -11,7 +11,6 @@ import { PassLayout } from '@/components/profile/PassLayout'
 import { MiniThumb, StatusBadge } from '@/components/prompt/bits'
 import { PromptCard } from '@/components/prompt/PromptCard'
 import { NARROW_GRID, PromptGridSkeleton } from '@/components/prompt/PromptGridSkeleton'
-import { StatsToggle } from '@/components/prompt/stats'
 import { ProfileSkeleton } from '@/components/skeletons'
 import { SkillCard } from '@/components/skill/SkillCard'
 import { Button, buttonClass } from '@/components/ui/Button'
@@ -188,7 +187,6 @@ function OwnPrompts({ submissions, published, skills }: { submissions: Submissio
           <h2 id="own-prompts" className="text-[26px] font-semibold tracking-[-0.02em]">
             Prompts
           </h2>
-          {published.length > 0 && <StatsToggle />}
         </div>
         {published.length ? (
           <ul className={NARROW_GRID}>

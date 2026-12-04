@@ -91,6 +91,9 @@ export default defineConfig(({ mode }) => {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
     build: {
+      // A font is always a file of its own, however small (the italic of "Prompts" is 2 KB): the policy above allows
+      // fonts from 'self' only, so one written into the stylesheet as data: would be refused.
+      assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
       rolldownOptions: {
         output: {
           // Libraries change rarely, so they get their own long-cached files; a deploy only

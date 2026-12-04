@@ -1,6 +1,6 @@
 /** Admin controls for what is published: the Admin choice flag, the credit, and taking a skill down. */
-import { Award, EyeOff, Feather, Plus, ShieldCheck, Trash2, X } from 'lucide-react'
-import { type FormEvent, type ReactNode, useId, useState } from 'react'
+import { Award, EyeOff, Feather, Plus, Trash2, X } from 'lucide-react'
+import { type FormEvent, useId, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, inputClass } from '@/components/ui/Field'
@@ -21,66 +21,66 @@ interface Item {
   title: string
 }
 
-/** On the page of something published: the row of controls that only the admin sees. */
-export function AdminStrip({ children }: { children: ReactNode }) {
-  return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-xl border border-dashed border-line-2 py-2.5 pl-4 pr-2.5">
-      <p className="flex items-center gap-2 text-[13px] text-muted">
-        <ShieldCheck className="size-4 text-accent" aria-hidden />
-        Only admins see this
-      </p>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
-    </div>
-  )
-}
-
-export function AdminChoiceButton({ item: { kind, id, title }, on, size = 'md' }: { item: Item; on: boolean; size?: 'sm' | 'md' }) {
+/**
+ * Turns the Admin choice flag over, and says so. Kept by whatever stays on the page (a button, or the page's "⋯" menu, whose
+ * items are gone as soon as one is chosen), so that what the server says still has somewhere to go.
+ */
+export function useAdminChoice({ kind, id, title }: Item, on: boolean) {
   const curate = useCurate()
   const toast = useToast()
+  const toggle = () =>
+    curate.mutate(
+      { kind, id, change: { adminChoice: !on } },
+      {
+        onSuccess: () =>
+          toast({
+            title: on ? 'No longer an Admin choice' : 'Admin choice',
+            description: `“${title}” ${on ? 'loses its badge' : 'gets the badge'} everywhere within a minute or two.`,
+            tone: 'info',
+          }),
+        onError: (error) => toast({ title: "Couldn't change it", description: errorText(error), tone: 'error' }),
+      },
+    )
+  return { toggle, pending: curate.isPending }
+}
+
+export function AdminChoiceButton({ item, on, size = 'md' }: { item: Item; on: boolean; size?: 'sm' | 'md' }) {
+  const { toggle, pending } = useAdminChoice(item, on)
   return (
-    <Button
-      variant={on ? 'secondary' : 'outline'}
-      size={size}
-      aria-pressed={on}
-      loading={curate.isPending}
-      onClick={() =>
-        curate.mutate(
-          { kind, id, change: { adminChoice: !on } },
-          {
-            onSuccess: () =>
-              toast({
-                title: on ? 'No longer an Admin choice' : 'Admin choice',
-                description: `“${title}” ${on ? 'loses its badge' : 'gets the badge'} everywhere within a minute or two.`,
-                tone: 'info',
-              }),
-            onError: (error) => toast({ title: "Couldn't change it", description: errorText(error), tone: 'error' }),
-          },
-        )
-      }
-    >
-      {!curate.isPending && <Award className={cn('size-4', on && 'text-accent')} aria-hidden />}
+    <Button variant={on ? 'secondary' : 'outline'} size={size} aria-pressed={on} loading={pending} onClick={toggle}>
+      {!pending && <Award className={cn('size-4', on && 'text-accent')} aria-hidden />}
       {on ? 'Admin choice: on' : 'Make it Admin choice'}
     </Button>
   )
 }
+
+/** What the button (and a menu's item) says. */
+export const creditLabel = (credit: CreditDetail | null | undefined) => (credit ? 'Edit credit' : 'Add credit')
 
 export function EditCreditButton({ item, credit, size = 'md' }: { item: Item; credit: CreditDetail | null | undefined; size?: 'sm' | 'md' }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <Button variant="outline" size={size} onClick={() => setOpen(true)}>
-        <Feather className="size-4" aria-hidden /> {credit ? 'Edit credit' : 'Add credit'}
+        <Feather className="size-4" aria-hidden /> {creditLabel(credit)}
       </Button>
-      <Dialog
-        open={open}
-        onClose={() => setOpen(false)}
-        title={credit ? 'Edit the credit' : 'Add a credit'}
-        description={`Who made “${item.title}”, when it isn't the poster's own work. Everyone sees it.`}
-        className="w-[min(600px,calc(100vw-24px))]"
-      >
-        <CreditForm item={item} credit={credit} onDone={() => setOpen(false)} />
-      </Dialog>
+      <CreditDialog open={open} onClose={() => setOpen(false)} item={item} credit={credit} />
     </>
+  )
+}
+
+/** The credit's form, in its dialog: for the button above, or for an item of a page's "⋯" menu. */
+export function CreditDialog({ open, onClose, item, credit }: { open: boolean; onClose: () => void; item: Item; credit: CreditDetail | null | undefined }) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={credit ? 'Edit the credit' : 'Add a credit'}
+      description={`Who made “${item.title}”, when it isn't the poster's own work. Everyone sees it.`}
+      className="w-[min(600px,calc(100vw-24px))]"
+    >
+      <CreditForm item={item} credit={credit} onDone={onClose} />
+    </Dialog>
   )
 }
 
@@ -236,20 +236,35 @@ function CreditForm({ item: { kind, id, title }, credit, onDone }: { item: Item;
   )
 }
 
-export function RemoveSkillButton({ skillId, name, onRemoved, size = 'md' }: { skillId: string; name: string; onRemoved?: () => void; size?: 'sm' | 'md' }) {
+interface SkillTakingDown {
+  skillId: string
+  name: string
+  onRemoved?: () => void
+}
+
+export function RemoveSkillButton({ size = 'md', ...props }: SkillTakingDown & { size?: 'sm' | 'md' }) {
   const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button variant="danger" size={size} onClick={() => setOpen(true)}>
+        <EyeOff className="size-4" aria-hidden /> Take down
+      </Button>
+      <TakeDownSkillDialog open={open} onClose={() => setOpen(false)} {...props} />
+    </>
+  )
+}
+
+/** The question with its reason, by itself: for the button above, or for an item of a page's "⋯" menu. */
+export function TakeDownSkillDialog({ open, onClose, skillId, name, onRemoved }: SkillTakingDown & { open: boolean; onClose: () => void }) {
   const [reason, setReason] = useState('')
   const remove = useRemoveSkill()
   const toast = useToast()
 
   return (
     <>
-      <Button variant="danger" size={size} onClick={() => setOpen(true)}>
-        <EyeOff className="size-4" aria-hidden /> Take down
-      </Button>
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={onClose}
         title="Take this skill down?"
         description="It comes off every page within a minute or two, and an import doesn't bring it back. Whoever posted it keeps it, and sees your reason."
       >
@@ -260,7 +275,7 @@ export function RemoveSkillButton({ skillId, name, onRemoved, size = 'md' }: { s
               { id: skillId, reason: reason.trim() },
               {
                 onSuccess: () => {
-                  setOpen(false)
+                  onClose()
                   toast({ title: 'Taken down', description: `“${name}” disappears from the site within a minute or two.`, tone: 'info' })
                   onRemoved?.()
                 },
@@ -280,7 +295,7 @@ export function RemoveSkillButton({ skillId, name, onRemoved, size = 'md' }: { s
             autoFocus
           />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setOpen(false)}>
+            <Button variant="ghost" onClick={() => onClose()}>
               Cancel
             </Button>
             <Button type="submit" variant="danger" loading={remove.isPending}>

@@ -1,23 +1,20 @@
 import { ArrowRight, ArrowUpRight, Play, SearchX } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { AdminChoiceButton, AdminStrip, EditCreditButton } from '@/components/admin/curation'
-import { ImagesButton } from '@/components/admin/images'
-import { RemovePromptButton } from '@/components/admin/moderation'
-import { COLUMN } from '@/components/detail/column'
+import { COLUMN, PHONE_STATS, PICTURES, TOP } from '@/components/detail/column'
 import { Kicker, Masthead, Part, Rail, Tag } from '@/components/detail/parts'
 import { ProvenanceTag } from '@/components/detail/ProvenanceTag'
 import { DetailSkeleton } from '@/components/detail/skeleton'
-import { DeleteItemButton } from '@/components/item/DeleteItem'
+import { ItemMenu } from '@/components/item/ItemMenu'
 import { CreatorCard } from '@/components/profile/CreatorCard'
 import { BookmarkButton, LikeButton } from '@/components/prompt/actions'
 import { HighlightedPrompt } from '@/components/prompt/bits'
-import { ReportButton, ShareLinkButton } from '@/components/prompt/page-actions'
+import { ShareLinkButton } from '@/components/prompt/page-actions'
 import { PagePictures } from '@/components/prompt/PagePictures'
 import { PromptBox } from '@/components/prompt/PromptBox'
 import { PromptGrid } from '@/components/prompt/PromptCard'
 import { ChecklistView, CodeView, TextView } from '@/components/prompt/previews'
-import { PageStats, StatsToggle } from '@/components/prompt/stats'
+import { PageStats } from '@/components/prompt/stats'
 import { BackLink } from '@/components/ui/BackLink'
 import { buttonClass } from '@/components/ui/Button'
 import { EmptyState, Page } from '@/components/ui/misc'
@@ -70,7 +67,11 @@ export default function PromptPage() {
   return <PromptDetail key={prompt.id} prompt={prompt} />
 }
 
-/** What it is and whose, the numbers and what to do with it, the prompt (once), what goes with it, its creator, and more. */
+/**
+ * What it is and whose, the numbers and what to do with it, the prompt (once), what goes with it, its creator, and more. What
+ * only some people do (report it, delete it, the admin's controls) is behind "⋯", beside the way back. On a phone its
+ * picture comes first, and its numbers come after the prompt.
+ */
 function PromptDetail({ prompt }: { prompt: Prompt }) {
   const { isAdmin } = useIsAdmin()
   const mine = useIsOwn(prompt.author)
@@ -85,11 +86,24 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
   const item = { kind: 'prompt', id: prompt.id, title: prompt.title } as const
 
   return (
-    <Page className={cn(COLUMN, 'pb-8')}>
+    <Page className={cn(COLUMN, 'pb-8 max-sm:flex max-sm:flex-col')}>
       <title>{`${prompt.title} · Underrated Prompts`}</title>
       <meta name="description" content={prompt.whatItDoes} />
 
-      <BackLink to="/">Back to prompts</BackLink>
+      <div className={TOP}>
+        <BackLink to="/">Back to prompts</BackLink>
+        <ItemMenu
+          item={item}
+          mine={mine}
+          isAdmin={isAdmin}
+          adminChoice={prompt.adminChoice === true}
+          credit={credit}
+          imageCount={prompt.images.length}
+          reportable={prompt}
+          onDeleted={() => navigate(mine ? '/profile' : '/', { replace: true })}
+          onTakenDown={() => navigate('/')}
+        />
+      </div>
 
       <header>
         <Kicker type={prompt.type} typeTo={`/?type=${prompt.type}`} choiceTo={prompt.adminChoice ? '/?choice=1' : undefined} verb="Published" date={prompt.publishedAt}>
@@ -102,24 +116,15 @@ function PromptDetail({ prompt }: { prompt: Prompt }) {
         <Masthead title={prompt.title} deck={prompt.whatItDoes} tag={<ProvenanceTag item={prompt} creator={page} />} />
       </header>
 
-      <Rail many stats={<PageStats stats={prompt.stats} more={[{ label: 'Copies', value: prompt.stats.copies }]} />}>
+      <Rail many stats={<PageStats stats={prompt.stats} kind="prompt" className="max-sm:hidden" />}>
         <LikeButton prompt={prompt} />
         <BookmarkButton prompt={prompt} rail />
         <ShareLinkButton path={promptPath(prompt)} title={prompt.title} text={prompt.whatItDoes} />
-        {mine ? <DeleteItemButton item={item} look="rail" onDeleted={() => navigate('/profile', { replace: true })} /> : <ReportButton prompt={prompt} />}
       </Rail>
-      {isAdmin && (
-        <AdminStrip>
-          <AdminChoiceButton item={item} on={prompt.adminChoice === true} />
-          <EditCreditButton item={item} credit={credit} />
-          <ImagesButton item={item} count={prompt.images.length} />
-          <RemovePromptButton promptId={prompt.id} title={prompt.title} onRemoved={() => navigate('/')} />
-          {!mine && <DeleteItemButton item={item} look="admin" onDeleted={() => navigate('/', { replace: true })} />}
-        </AdminStrip>
-      )}
 
-      {pictures && <PagePictures pictures={pictures} title={prompt.title} className="mt-6 sm:mt-[34px]" />}
+      {pictures && <PagePictures pictures={pictures} title={prompt.title} className={PICTURES} />}
       <PromptBox prompt={prompt} first={!pictures} />
+      <PageStats stats={prompt.stats} kind="prompt" className={PHONE_STATS} />
       <Extras prompt={prompt} />
       {own && <CreatorCard author={prompt.author} page={page} loading={pageLoading} className="mt-12" />}
       <More prompt={prompt} creator={page} creatorLoading={pageLoading} />
@@ -215,24 +220,15 @@ function More({ prompt, creator, creatorLoading }: { prompt: Prompt; creator: Cr
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           )}
-          <StatsToggle />
         </Shelf>
       )}
-      {alike.length > 0 && (
-        <Shelf title="More like this" prompts={alike}>
-          {fromCreator.length === 0 && <StatsToggle />}
-        </Shelf>
-      )}
-      {popular.length > 0 && (
-        <Shelf title="Popular right now" prompts={popular}>
-          <StatsToggle />
-        </Shelf>
-      )}
+      {alike.length > 0 && <Shelf title="More like this" prompts={alike} />}
+      {popular.length > 0 && <Shelf title="Popular right now" prompts={popular} />}
     </>
   )
 }
 
-function Shelf({ title, prompts, children }: { title: string; prompts: Prompt[]; children: ReactNode }) {
+function Shelf({ title, prompts, children }: { title: string; prompts: Prompt[]; children?: ReactNode }) {
   return (
     <section aria-label={title} className="mt-14 border-t border-line pt-6">
       <div className="mb-4 flex min-h-[31px] items-center justify-between gap-4">

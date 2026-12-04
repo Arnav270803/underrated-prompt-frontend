@@ -15,6 +15,16 @@
   font-display: swap;
 }
 
+/* Its italic, for one word: the "Prompts" of the home page's name (brand/make-serif-italic.py keeps only its letters). */
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("./assets/fonts/instrument-serif-italic-prompts.woff") format("woff");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0050, U+006D, U+006F-0070, U+0072-0074;
+}
+
 @font-face {
   font-family: "Instrument Serif Fallback";
   src: local("Georgia"), local("Gelasio");
@@ -207,6 +217,26 @@
 @keyframes skeleton-breathe {
   50% {
     opacity: 0.66;
+  }
+}
+
+/* The "⋯" menu (components/ui/Menu.tsx) comes in quickly; where less motion is asked for, it is simply there. */
+@layer components {
+  .menu-in {
+    animation: menu-in 0.14s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .menu-in {
+      animation: none;
+    }
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
   }
 }
 
@@ -672,32 +702,40 @@
     }
   }
 
-  /* ------------------------------------------------ a phone: under what it does, near the full width */
+  /*
+   * ------------------------------------------------ a phone: under what it does, compact
+   * The front is as wide as what is written on it; turned over, the back takes the room it needs, near the full width.
+   */
 
   @media (width < 40rem) {
     .prov {
       --side: calc(100cqw - 30px);
       justify-content: flex-start;
-      padding: 24px 0 20px;
+      padding: 18px 0 12px;
     }
 
     .prov-side--front {
-      width: var(--side);
+      width: max-content;
     }
 
     .prov-paper--front {
-      gap: 12px;
-      min-height: 70px;
-      padding: 18px 44px 18px 16px;
+      gap: 10px;
+      min-height: 56px;
+      padding: 12px 40px 12px 13px;
     }
 
     .prov-number {
-      font-size: 14px;
+      font-size: 13px;
     }
 
     .prov-avatar {
-      width: 30px;
-      height: 30px;
+      width: 26px;
+      height: 26px;
+      font-size: 11px;
+    }
+
+    .prov-hint {
+      font-size: 11.5px;
     }
 
     .prov-paper--back {

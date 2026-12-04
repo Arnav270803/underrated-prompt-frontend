@@ -8,7 +8,8 @@ import { type PagePictures as Pictures, picturesOf } from '@/lib/prompt-page'
 import { BeforeAfter } from './previews'
 
 /** A picture is as wide as the column. One that isn't clearly wider than high stops here, or the prompt would be a screen away. */
-const MAX_HEIGHT = 'min(64vh, 560px)'
+/** How tall a tall picture may be: lower on a phone (the section's class), where it comes before the title. */
+const MAX_HEIGHT = 'var(--picture-max, min(64vh, 560px))'
 const isTall = (ratio: number) => ratio < 1.25
 
 /** Before and after together, or one picture. */
@@ -35,7 +36,7 @@ export function PagePictures({ pictures, title, className }: { pictures: Picture
   const label = (image: PromptImage) => imageLabel(image, all.indexOf(image), all.length, title)
 
   return (
-    <section aria-label="Example result" className={className}>
+    <section aria-label="Example result" className={cn('max-sm:[--picture-max:min(44vh,400px)]', className)}>
       <Stage backdrop={current.image}>
         {current.before ? (
           <Slider before={current.before} after={current.image} onEnlarge={() => enlarge(current.image)} />

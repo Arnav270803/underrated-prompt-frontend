@@ -4,7 +4,6 @@ import { RemovePhotoButton } from '@/components/admin/moderation'
 import { CreatorPass } from '@/components/profile/CreatorPass'
 import { PassLayout } from '@/components/profile/PassLayout'
 import { PromptGrid } from '@/components/prompt/PromptCard'
-import { StatsToggle } from '@/components/prompt/stats'
 import { ProfileSkeleton } from '@/components/skeletons'
 import { SkillGrid } from '@/components/skill/SkillCard'
 import { Button, buttonClass } from '@/components/ui/Button'
@@ -81,7 +80,6 @@ export default function CreatorPage() {
             <h2 id="creator-prompts" className="text-[26px] font-semibold tracking-[-0.02em]">
               Prompts
             </h2>
-            {data.prompts.length > 0 && <StatsToggle />}
           </div>
           {data.prompts.length ? (
             <PromptGrid prompts={data.prompts} narrow />

@@ -40,12 +40,12 @@ export function DetailSkeleton({ kind }: { kind: 'prompt' | 'skill' }) {
           </span>
         </div>
       </div>
-      {/* The rail */}
+      {/* The rail: its small numbers (not on a phone: they are under the prompt there), then what to do */}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-y border-line py-1 sm:mt-[30px] sm:py-3">
-        <div className="flex gap-x-[18px] py-1.5 sm:gap-x-[30px] sm:py-0">
-          <BoneLine className="h-[30px] sm:h-[34.5px]" bone="h-4 w-[84px]" />
-          <BoneLine className="h-[30px] sm:h-[34.5px]" bone="h-4 w-[84px]" />
-          {prompt && <BoneLine className="h-[30px] sm:h-[34.5px]" bone="h-4 w-[60px]" />}
+        <div className="flex gap-x-[18px] max-sm:hidden">
+          <BoneLine className="h-5" bone="h-2.5 w-[46px]" />
+          <BoneLine className="h-5" bone="h-2.5 w-[46px]" />
+          {prompt && <BoneLine className="h-5" bone="h-2.5 w-[40px]" />}
         </div>
         <BoneLine className={cn('h-11 sm:h-10', prompt && 'max-sm:w-full')} bone={prompt ? 'h-3.5 w-full sm:w-[240px]' : 'h-3.5 w-[60px]'} />
       </div>

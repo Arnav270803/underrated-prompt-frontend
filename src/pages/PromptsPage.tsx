@@ -3,6 +3,7 @@ import { Award, CloudOff, Compass, SearchX, Sparkles } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FilterBar } from '@/components/feed/FilterBar'
+import { Hero } from '@/components/feed/Hero'
 import { PromptCard, PromptGrid } from '@/components/prompt/PromptCard'
 import { PromptGridSkeleton } from '@/components/prompt/PromptGridSkeleton'
 import { Button, buttonClass } from '@/components/ui/Button'
@@ -74,12 +75,25 @@ export default function PromptsPage() {
           ? 'Admin choice · Underrated Prompts'
           : 'Underrated Prompts'
 
+  // Nothing filters the grid: the name at the top is the page's heading.
+  const plain = !query && !finding && !choice && type === 'all'
+
   return (
     <>
       <title>{title}</title>
-      <h1 className="sr-only">
-        {query ? `Search results for ${query}` : finding ? `Prompts the finder picked: ${found}` : choice ? 'Prompts the admin picked' : 'Prompts'}
-      </h1>
+      {/* Not over search results: they come first. */}
+      {!query && <Hero heading={plain} />}
+      {!plain && (
+        <h1 className="sr-only">
+          {query
+            ? `Search results for ${query}`
+            : finding
+              ? `Prompts the finder picked: ${found}`
+              : choice
+                ? 'Prompts the admin picked'
+                : `${TYPE_BY_ID[type as Exclude<TypeFilter, 'all'>].long} prompts`}
+        </h1>
+      )}
       <FilterBar
         type={answers.make ? null : type}
         choice={choice}

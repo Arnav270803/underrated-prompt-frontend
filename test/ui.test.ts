@@ -161,13 +161,15 @@ describe("a prompt's page", () => {
     assert.equal(times(textOf(html), BADGE), 1)
   })
 
-  it('shows the controls to the admin only, whatever the browser claims', async () => {
-    const controls = (html: string) => buttonsIn(mainOf(html)).flatMap(({ text }) => (/Admin choice|credit|Take down|Delete/.test(text) ? [text] : []))
+  it('has one "⋯" for everybody (a prompt can be reported), and the admin\'s controls behind it, not on the page', async () => {
+    const controls = (html: string) => buttonsIn(mainOf(html)).flatMap(({ text }) => (/Admin choice|credit|Take down|Delete|Report/.test(text) ? [text] : []))
+    const more = (html: string) => buttonsIn(mainOf(html)).filter(({ text }) => text === 'More actions').length
     const item = pick()
-    assert.deepEqual(await signedInAs(null, async (me) => controls(await open(item, me))), [])
-    assert.deepEqual(await signedInAs('creator', async (me) => controls(await open(item, me))), [])
-    assert.deepEqual(await signedInAs('admin', async (me) => controls(await open(item, me))), ['Admin choice: on', 'Edit credit', 'Take down', 'Delete'])
-    assert.deepEqual(await signedInAs('admin', async (me) => controls(await open(prompt(), me))), ['Make it Admin choice', 'Add credit', 'Take down', 'Delete'])
+    for (const who of [null, 'creator', 'admin'] as const) {
+      const html = await signedInAs(who, async (me) => open(item, me))
+      assert.equal(more(html), 1, String(who))
+      assert.deepEqual(controls(html), [], String(who))
+    }
   })
 })
 
@@ -196,14 +198,15 @@ describe('browsing Admin choice', () => {
 
   it('the chip leaves only what was picked', async () => {
     const html = mainOf(await app.open('/?choice=1', data))
-    assert.deepEqual(pressed(html), [BADGE, 'All'])
+    // (The admin's chip twice: in the row on phones and tablets, beside the finder on wide screens; CSS shows one.)
+    assert.deepEqual(pressed(html), ['All', BADGE, BADGE])
     assert.deepEqual(titles(html), ['Picked image', 'Picked code'])
     assert.match(textOf(html), /2 prompts picked by the admin, with credit to whoever made them/)
   })
 
   it('together with a type, what was picked of it', async () => {
     const html = mainOf(await app.open('/?choice=1&type=coding', data))
-    assert.deepEqual(pressed(html), [BADGE, 'Coding'])
+    assert.deepEqual(pressed(html), ['Coding', BADGE, BADGE])
     assert.deepEqual(titles(html), ['Picked code'])
     const none = textOf(mainOf(await app.open('/?choice=1&type=fun', data)))
     assert.match(none, /No fun prompts among the admin's picks/)
@@ -245,9 +248,10 @@ describe('the Skills page', () => {
     assert.deepEqual(logo!.buttons.map((button) => button.text), ['Copy install'])
     // A command of two lines: the first of them. Another language: named.
     assert.match(bugs!.text, /^Coding · Chinese Admin choice bug-hunt .* \/plugin marketplace add ann\/x … @ann/)
-    // Nothing to copy, and not the admin's pick.
+    // Nothing to copy, and not the admin's pick. Its numbers, small, end every card.
     assert.deepEqual(hand!.buttons, [])
-    assert.match(hand!.text, /Copied by hand.* How to install$/)
+    assert.match(hand!.text, /Copied by hand: its page says how @ann Impressions 120 People used 7$/)
+    assert.deepEqual(hand!.links.map((link) => link.href), [`/skills/by-hand-${skills[2]!.id}`, 'https://github.com/ann'])
     assert.doesNotMatch(hand!.text, /Admin choice/)
   })
 
@@ -348,10 +352,14 @@ describe("a skill's page", () => {
     assert.doesNotMatch(textOf(html.split('More skills')[0]!), /Written by|Admin choice/)
   })
 
-  it('shows the controls to the admin only', async () => {
+  it('has "⋯" for the admin only (nobody else has anything to do behind it), and no control on the page itself', async () => {
     const controls = (html: string) => buttonsIn(mainOf(html)).flatMap(({ text }) => (/Admin choice|credit|Take down|Delete/.test(text) ? [text] : []))
-    assert.deepEqual(await signedInAs('creator', async (me) => controls(await open(item, me))), [])
-    assert.deepEqual(await signedInAs('admin', async (me) => controls(await open(item, me))), ['Admin choice: on', 'Edit credit', 'Take down', 'Delete'])
+    const more = (html: string) => buttonsIn(mainOf(html)).filter(({ text }) => text === 'More actions').length
+    const creator = await signedInAs('creator', async (me) => open(item, me))
+    assert.equal(more(creator), 0)
+    const admin = await signedInAs('admin', async (me) => open(item, me))
+    assert.equal(more(admin), 1)
+    assert.deepEqual([...controls(creator), ...controls(admin)], [])
   })
 })
 

@@ -10,16 +10,23 @@ import { formatCompact } from '@/lib/format'
 import { useLiked, useSaved } from '@/lib/hooks/local'
 import { useRecordCopy, useToggleLike } from '@/lib/hooks/mutations'
 
-/** The card's "Copy prompt" pill, or the big orange button on the prompt page. */
+/**
+ * A small round button with a sign and no word, on the corner of a card's picture: dark glass, whatever is under it. It is
+ * called what it does, with the card's title (a list of cards has many of them).
+ */
+export const ROUND =
+  'inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-ink/75 text-fg shadow-[0_1px_2px_rgb(0_0_0/0.25)] backdrop-blur-md transition-[background-color,color,transform] duration-150 hover:bg-ink/95 active:scale-[0.94] disabled:pointer-events-none pointer-coarse:size-9'
+
+/** The round copy button on a card, or the big orange button on the prompt page. */
 export function CopyPromptButton({
   prompt,
   text,
-  variant = 'card',
+  variant = 'round',
   disabled,
 }: {
   prompt: Prompt
   text?: string
-  variant?: 'card' | 'primary'
+  variant?: 'round' | 'primary'
   disabled?: boolean
 }) {
   const [copied, setCopied] = useState(false)
@@ -48,25 +55,33 @@ export function CopyPromptButton({
   }
 
   const Icon = copied ? Check : Copy
+  if (variant === 'round')
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={copied ? `Copied “${prompt.title}”` : `Copy “${prompt.title}”`}
+        title={copied ? 'Copied' : 'Copy prompt'}
+        className={cn(ROUND, copied && 'text-accent')}
+      >
+        <Icon className="size-[15px]" strokeWidth={2} aria-hidden />
+      </button>
+    )
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center font-semibold transition-[background-color,transform] duration-150 active:scale-[0.96] disabled:pointer-events-none',
-        variant === 'card'
-          ? 'h-[29px] min-w-[104px] gap-[6px] rounded-full bg-pill px-[11px] text-[11.75px] text-fg hover:bg-pill-2'
-          : 'h-11 gap-2 rounded-[11px] bg-accent px-5 text-[15px] text-accent-ink hover:bg-accent-2',
-      )}
+      className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[11px] bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-[background-color,transform] duration-150 hover:bg-accent-2 active:scale-[0.96] disabled:pointer-events-none"
     >
-      <Icon className={variant === 'card' ? 'size-[13px]' : 'size-[18px]'} strokeWidth={2.2} aria-hidden />
+      <Icon className="size-[18px]" strokeWidth={2.2} aria-hidden />
       {copied ? 'Copied' : 'Copy prompt'}
     </button>
   )
 }
 
-/** On a card, or (`rail`) with a word beside it, on its page. */
+/** Round, on a card's picture; or (`rail`) with a word beside it, on its page. */
 export function BookmarkButton({ prompt, rail = false, disabled }: { prompt: Prompt; rail?: boolean; disabled?: boolean }) {
   const { isSaved, toggle } = useSaved()
   const toast = useToast()
@@ -84,17 +99,11 @@ export function BookmarkButton({ prompt, rail = false, disabled }: { prompt: Pro
       disabled={disabled}
       aria-pressed={saved}
       aria-label={saved ? `Remove “${prompt.title}” from saved` : `Save “${prompt.title}”`}
-      className={
-        rail
-          ? cn(railAction(saved ? 'on' : 'plain'), 'shrink-0 disabled:pointer-events-none')
-          : cn(
-              'inline-flex h-[30px] w-[26px] shrink-0 items-center justify-center rounded-md transition-colors disabled:pointer-events-none',
-              saved ? 'text-accent' : 'text-fg-2 hover:text-fg',
-            )
-      }
+      title={rail ? undefined : saved ? 'Saved' : 'Save'}
+      className={rail ? cn(railAction(saved ? 'on' : 'plain'), 'shrink-0 disabled:pointer-events-none') : cn(ROUND, saved && 'text-accent')}
     >
       <m.span key={String(saved)} initial={{ scale: saved ? 0.55 : 1 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 14 }} className="grid">
-        <Bookmark className={cn(rail ? 'size-[17px]' : 'size-[20px]', saved && 'fill-current')} strokeWidth={rail ? 2 : 1.7} aria-hidden />
+        <Bookmark className={cn(rail ? 'size-[17px]' : 'size-[15px]', saved && 'fill-current')} strokeWidth={2} aria-hidden />
       </m.span>
       {rail && (saved ? 'Saved' : 'Save')}
     </button>

@@ -3,6 +3,7 @@ import { type Location, Outlet, ScrollRestoration } from 'react-router'
 import { FinderHost } from '@/components/finder/Finder'
 import { endBoot } from '@/lib/boot'
 import { usePresence } from '@/lib/presence'
+import { preloadSerif, preloadSerifItalic } from '@/lib/serif'
 import { MobileTabBar } from './MobileTabBar'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
@@ -13,6 +14,10 @@ import { TopProgress } from './TopProgress'
  * would open where another page was left.
  */
 const scrollKey = ({ key, pathname, search }: Location) => (key === 'default' ? pathname + search : key)
+
+// Every page has the serif: the name beside the mark (in orange italic, its last word), the cards' titles, the home page's name.
+preloadSerif()
+preloadSerifItalic()
 
 export function AppShell() {
   usePresence()

@@ -564,11 +564,15 @@ describe('skeletons', () => {
     await app.show(h(PromptGridSkeleton, { count: 3 }))
     const bones = all('[aria-hidden="true"] > div')
     assert.equal(bones.length, 3)
-    const inside = (html: string) => /class="[^"]*px-\[14px\] pb-\[9px\] pt-\[11px\][^"]*"/.exec(html)![0].includes('gap-[9px]')
-    assert.ok(inside(bones[0]!.outerHTML) && bones[0]!.outerHTML.includes('h-[21px]') && bones[0]!.outerHTML.includes('h-[30px]') && bones[0]!.outerHTML.includes('aspect-[11/8]'))
+    // The picture's shape, the title's room and line, and the footer under its thin line: the same in both.
+    const { CARD_FOOTER } = await app.load<{ CARD_FOOTER: string }>('/src/components/prompt/PromptGridSkeleton.tsx')
+    const parts = (html: string) => [html.includes('aspect-[11/8]'), html.includes('px-2 pb-3.5 pt-3'), html.includes(`class="${CARD_FOOTER}"`)]
+    assert.deepEqual(parts(bones[0]!.outerHTML), [true, true, true])
+    assert.ok(bones[0]!.outerHTML.includes('h-[25px]'))
     await app.show(h(PromptCard, { prompt: prompt() }))
     const card = all('article')[0]!.outerHTML
-    assert.ok(inside(card) && card.includes('leading-[21px]') && card.includes('h-[30px]') && card.includes('aspect-[11/8]'))
+    assert.deepEqual(parts(card), [true, true, true])
+    assert.ok(card.includes('leading-[25px]'))
   })
 
   it('of a detail page have its rules in the same places: the line above the title, the rail', async () => {

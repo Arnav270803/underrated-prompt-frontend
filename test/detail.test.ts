@@ -190,25 +190,44 @@ describe('how a source is named', () => {
 /* ---------------------------------------------------------------- the rest of it */
 
 describe('the rail', () => {
-  it('of a prompt has its three numbers, then what to do with it', async () => {
+  /** The rail's numbers (hidden on a phone), and the same under what is copied (only on a phone). */
+  const numbers = () => {
+    const [rail, phone] = all('dl', main())
+    return { rail: rail!, phone: phone!, of: (list: Element) => all('dl > div', list).map((stat) => textOf(stat.innerHTML)) }
+  }
+
+  it('of a prompt has its three numbers, small, then what to do with it; reporting it is behind "⋯"', async () => {
     await open('prompt', { ...prompt({ stats: [4, 2, 12] }) })
-    const rail = all('dl', main())[0]!.parentElement!
-    assert.deepEqual(
-      all('dl > div', rail).map((stat) => textOf(stat.innerHTML)),
-      ['Impressions 120', 'People used 12', 'Copies 2'],
-    )
-    assert.ok(all('dd', rail).every((number) => /\bfont-serif\b/.test(number.className)))
-    assert.deepEqual(all('button', rail).map(nameOf), ['Like (4 likes)', 'Save “Prompt ' + /Prompt (\d+)/.exec(main().textContent!)![1] + '”', 'Share', 'Report'])
+    const { rail, phone, of } = numbers()
+    assert.deepEqual(of(rail), ['Impressions 120', 'People used 12', 'Copies 2'])
+    // Quiet: small signs and small numbers, no serif; the whole of each in its tooltip.
+    assert.ok(all('dd', rail).every((number) => !/\bfont-serif\b/.test(number.className)))
+    assert.match(rail.className, /text-\[13px\]/)
+    assert.deepEqual(all('dl > div', rail).map((stat) => stat.getAttribute('title')), ['Impressions: 120', 'People used: 12', 'Copies: 2'])
+    const buttons = all('button', rail.parentElement!).map(nameOf)
+    assert.deepEqual(buttons, ['Like (4 likes)', 'Save “Prompt ' + /Prompt (\d+)/.exec(main().textContent!)![1] + '”', 'Share'])
+    // On a phone the numbers are after the prompt, not in the rail.
+    assert.match(rail.className, /max-sm:hidden/)
+    assert.match(phone.className, /sm:hidden/)
+    assert.deepEqual(of(phone), of(rail))
+    assert.ok(all('section', main())[0]!.compareDocumentPosition(phone) & Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('of a skill has its two, and sharing', async () => {
     await open('skill', item('skill'))
-    const rail = all('dl', main())[0]!.parentElement!
-    assert.deepEqual(
-      all('dl > div', rail).map((stat) => textOf(stat.innerHTML)),
-      ['Impressions 120', 'People used 7'],
-    )
-    assert.deepEqual(all('button', rail).map(nameOf), ['Share'])
+    const { rail, phone, of } = numbers()
+    assert.deepEqual(of(rail), ['Impressions 120', 'People used 7'])
+    assert.deepEqual(of(phone), ['Impressions 120', 'People used 7'])
+    assert.deepEqual(all('button', rail.parentElement!).map(nameOf), ['Share'])
+  })
+
+  it('has "⋯" beside the way back, and on a phone that row comes first, then the pictures', async () => {
+    await open('prompt', prompt({ image: true }))
+    const more = button('More actions')
+    const row = more.closest('div.flex')!
+    assert.equal(row.firstElementChild!.textContent, 'Back to prompts')
+    assert.match(row.className, /max-sm:order-\[-2\]/)
+    assert.match(main().querySelector('[class*="max-sm:order-[-1]"]')!.outerHTML, /<img|role="slider"|Enlarge/)
   })
 })
 
@@ -247,11 +266,41 @@ describe('the serif', () => {
     })
   const read = (path: string) => readFileSync(join(root, path), 'utf8')
 
-  it('is for the detail pages alone', () => {
+  it('is for titles: the detail pages, the cards, the name; not for numbers any more', () => {
     const used = sources('src').filter((path) => /\bfont-serif\b/.test(read(path)))
-    assert.deepEqual(used.sort(), ['src/components/detail/parts.tsx', 'src/components/prompt/stats.tsx', 'src/pages/PromptPage.tsx', 'src/pages/SkillPage.tsx'])
+    assert.deepEqual(used.sort(), [
+      'src/components/brand/Logo.tsx',
+      'src/components/detail/parts.tsx',
+      'src/components/feed/Hero.tsx',
+      'src/components/prompt/PromptGridSkeleton.tsx',
+      'src/components/skill/SkillCard.tsx',
+      'src/pages/PromptPage.tsx',
+      'src/pages/SkillPage.tsx',
+    ])
+    // Every page has some: asked for as the app starts, and as a detail page's code comes.
     const asked = sources('src').filter((path) => /\bpreloadSerif\(\)/.test(read(path)))
-    assert.deepEqual(asked.sort(), ['src/pages/PromptPage.tsx', 'src/pages/SkillPage.tsx'])
+    assert.deepEqual(asked.sort(), ['src/components/layout/AppShell.tsx', 'src/pages/PromptPage.tsx', 'src/pages/SkillPage.tsx'])
+  })
+
+  it('has an italic of its own for one word, "Prompts": only its letters, a few KB, swapped in', () => {
+    const css = read('src/index.css')
+    const face = /@font-face \{\s*font-family: "Instrument Serif";[^}]*font-style: italic;[^}]*\}/s.exec(css)![0]
+    assert.match(face, /url\("\.\/assets\/fonts\/instrument-serif-italic-prompts\.woff"\) format\("woff"\)/)
+    assert.match(face, /font-display: swap;/)
+    // P, m, o–p, r–t: the letters of the word and no other.
+    const range = /unicode-range: ([^;]+);/.exec(face)![1]!
+    const letters = range.split(',').flatMap((part) => {
+      const [from, to = from] = part.trim().replace(/U\+/g, '').split('-').map((hex) => Number.parseInt(hex!, 16))
+      return Array.from({ length: to! - from! + 1 }, (_, i) => String.fromCodePoint(from! + i))
+    })
+    assert.deepEqual(letters.sort().join(''), [...new Set('Prompts')].sort().join(''))
+    assert.ok(readFileSync(join(root, 'src/assets/fonts/instrument-serif-italic-prompts.woff')).length < 4_000)
+    // Small as it is, the build keeps it a file of its own: the policy allows fonts from 'self' only, not data:.
+    assert.match(read('vite.config.ts'), /"font-src 'self'"/)
+    assert.match(read('vite.config.ts'), /assetsInlineLimit: \(file: string\) => \(\/\\\.\(woff2\?\|ttf\|otf\)\$\/\.test\(file\) \? false : undefined\)/)
+    // Where it is used: the name on the home page and beside the mark.
+    const italic = sources('src').filter((path) => /\bitalic text-accent\b/.test(read(path)))
+    assert.deepEqual(italic.sort(), ['src/components/brand/Logo.tsx', 'src/components/feed/Hero.tsx'])
   })
 
   it('is our own file, small, swapped in, with its licence beside it', () => {

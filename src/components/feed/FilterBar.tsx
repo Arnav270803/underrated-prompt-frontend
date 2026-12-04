@@ -3,7 +3,7 @@ import { AnimatePresence, m } from 'motion/react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { AdminChoiceChip } from '@/components/choice/AdminChoice'
 import { FinderChip } from '@/components/finder/Finder'
-import { StatsToggle } from '@/components/prompt/stats'
+import { CHIP, CHIP_OFF } from './chips'
 import type { SortKey, TypeFilter } from '@/lib/api/types'
 import { PROMPT_TYPES, SORT_BY_ID, SORTS } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
@@ -39,10 +39,9 @@ export function TypeChips({
   counts?: Record<TypeFilter, number>
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex items-center gap-[6px]">
+    <div role="tablist" aria-label={label} className="flex items-center gap-2">
       {CHIPS.map((chip) => {
         const active = chip.id === type
-        const Icon = chip.id === 'all' ? null : PROMPT_TYPES.find((t) => t.id === chip.id)?.icon
         return (
           <button
             key={chip.id}
@@ -50,14 +49,8 @@ export function TypeChips({
             role="tab"
             aria-selected={active}
             onClick={() => onType(chip.id)}
-            className={cn(
-              'flex h-[31px] shrink-0 items-center gap-1.5 rounded-full border px-[12px] text-[13px] font-medium transition-colors duration-150',
-              active
-                ? 'border-transparent bg-fg text-ink'
-                : 'border-line bg-card text-fg-2 hover:border-line-2 hover:text-fg',
-            )}
+            className={cn(CHIP, active ? 'border-accent bg-accent text-accent-ink' : CHIP_OFF)}
           >
-            {Icon && <Icon className="size-[14px]" strokeWidth={2} aria-hidden />}
             {chip.label}
             {counts && <span className={cn('tabular-nums', active ? 'opacity-70' : 'text-muted')}>{counts[chip.id]}</span>}
           </button>
@@ -69,27 +62,27 @@ export function TypeChips({
 
 /** A row of chips that scrolls sideways where there's no room for all of them. */
 export function ChipRow({ children }: { children: ReactNode }) {
-  return <div className="no-scrollbar fade-right -mx-1 -my-1 flex min-w-0 flex-1 items-center gap-[6px] overflow-x-auto py-1 pl-1 pr-[22px]">{children}</div>
+  return <div className="no-scrollbar fade-right -mx-1 -my-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1 pl-1 pr-[22px]">{children}</div>
 }
 
 /**
- * The slim row above the grid: what the admin picked and the type chips on the left; the finder, the cards' numbers and
- * the sort menu on the right. On phones all of it but the sort menu is in the row and scrolls with it.
+ * The row above the grid: the types on the left (they scroll sideways where there isn't room for all of them); what the
+ * admin picked, the finder and the sort menu on the right. On phones and tablets all of it but the sort menu is in the
+ * row, the types first.
  */
 export function FilterBar({ type, choice, sort, searching, answers, onType, onChoice, onSort, onFinder, onClearFinder }: FilterBarProps) {
   const finder = { answers, onOpen: onFinder, onClear: onClearFinder }
   return (
-    <div className="flex items-center gap-2 pb-[11px] sm:gap-3">
+    <div className="flex items-center gap-2 pb-5 sm:gap-2.5">
       <ChipRow>
-        <FinderChip {...finder} className="lg:hidden" />
-        <AdminChoiceChip pressed={choice} onToggle={onChoice} />
-        <StatsToggle className="sm:hidden" />
         <TypeChips label="Prompt type" type={type} onType={onType} />
+        <AdminChoiceChip pressed={choice} onToggle={onChoice} className="lg:hidden" />
+        <FinderChip {...finder} className="lg:hidden" />
       </ChipRow>
+      <AdminChoiceChip pressed={choice} onToggle={onChoice} className="max-lg:hidden" />
       <FinderChip {...finder} className="max-lg:hidden" />
-      <StatsToggle className="max-sm:hidden" />
       {searching ? (
-        <span className="flex h-[31px] shrink-0 items-center gap-2 rounded-full border border-line px-3 text-[13px] font-medium text-muted">
+        <span className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-line-2 px-4 text-[14px] font-medium text-muted">
           <Search className="size-[14px]" aria-hidden />
           Best match
         </span>
@@ -130,7 +123,7 @@ export function SortMenu({ sort, onSort }: { sort: SortKey; onSort: (sort: SortK
         aria-expanded={open}
         aria-label={`Sort: ${current.label}`}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-[31px] items-center gap-2 rounded-full border border-line bg-card pl-3 pr-2.5 text-[13px] font-medium text-fg-2 transition-colors hover:border-line-2 hover:text-fg"
+        className="flex h-9 items-center gap-2 rounded-full border border-line-2 pl-3.5 pr-3 text-[14px] font-medium text-fg-2 transition-colors hover:border-line-3 hover:text-fg"
       >
         <CurrentIcon className="size-[14px] text-accent" strokeWidth={2.2} aria-hidden />
         <span className="hidden sm:inline">{current.label}</span>
@@ -145,7 +138,7 @@ export function SortMenu({ sort, onSort }: { sort: SortKey; onSort: (sort: SortK
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.14 }}
-            className="absolute right-0 top-[38px] z-30 w-64 origin-top-right rounded-xl border border-line-2 bg-raised p-1.5 shadow-[0_18px_50px_-12px_rgb(0_0_0/0.85)]"
+            className="absolute right-0 top-[44px] z-30 w-64 origin-top-right rounded-xl border border-line-2 bg-raised p-1.5 shadow-[0_18px_50px_-12px_rgb(0_0_0/0.85)]"
           >
             {SORTS.map((option) => {
               const Icon = option.icon

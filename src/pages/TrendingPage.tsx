@@ -2,7 +2,6 @@ import { CloudOff, TrendingUp } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { PromptCard } from '@/components/prompt/PromptCard'
 import { PromptGridSkeleton } from '@/components/prompt/PromptGridSkeleton'
-import { StatsToggle } from '@/components/prompt/stats'
 import { EmptyState, Page, PageHeader } from '@/components/ui/misc'
 import { Loading } from '@/components/ui/skeleton'
 import type { TrendWindow } from '@/lib/api/types'
@@ -24,8 +23,6 @@ export default function TrendingPage() {
         description="The prompts people are seeing and using the most right now."
         actions={
           <>
-            {/* After the windows on phones, where they share one line. */}
-            <StatsToggle className="max-sm:order-last" />
             <div role="tablist" aria-label="Time window" className="flex rounded-full border border-line bg-card p-1">
               {TREND_WINDOWS.map((w) => (
                 <button

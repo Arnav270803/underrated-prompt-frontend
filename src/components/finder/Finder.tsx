@@ -1,6 +1,7 @@
 import { Compass, X } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
+import { CHIP, CHIP_OFF, CHIP_ON } from '@/components/feed/chips'
 import { cn } from '@/lib/cn'
 import { describeAnswers, type FinderAnswers, hasAnswers, parseAnswers, withAnswers } from '@/lib/finder'
 import { type FinderOpening, useFinder } from '@/lib/hooks/finder'
@@ -27,17 +28,15 @@ export function FinderChip({ answers, onOpen, onClear, className }: FinderChipPr
         onClick={onOpen}
         onPointerEnter={preload}
         onFocus={preload}
-        className={cn(
-          'flex h-[31px] shrink-0 items-center whitespace-nowrap rounded-full border border-accent/55 px-[12px] text-[13px] font-medium text-fg transition-colors duration-150 hover:border-accent hover:bg-accent/[0.08]',
-          className,
-        )}
+        className={cn(CHIP, CHIP_OFF, className)}
       >
+        <Compass className="size-[15px] text-accent" strokeWidth={2.2} aria-hidden />
         Not sure what you need?
       </button>
     )
 
   return (
-    <span className={cn('flex h-[31px] shrink-0 items-center rounded-full border border-accent bg-accent/[0.12] text-[13px] font-medium text-fg', className)}>
+    <span className={cn(CHIP, CHIP_ON, 'gap-0 px-0', className)}>
       <button
         type="button"
         aria-haspopup="dialog"
@@ -45,7 +44,7 @@ export function FinderChip({ answers, onOpen, onClear, className }: FinderChipPr
         onClick={onOpen}
         onPointerEnter={preload}
         onFocus={preload}
-        className="flex h-full items-center gap-1.5 rounded-l-full pl-[11px] pr-1"
+        className="flex h-full items-center gap-1.5 rounded-l-full pl-3.5 pr-1"
       >
         <Compass className="size-[14px] text-accent" strokeWidth={2.2} aria-hidden />
         Finder
@@ -54,7 +53,7 @@ export function FinderChip({ answers, onOpen, onClear, className }: FinderChipPr
         type="button"
         aria-label="Remove the finder filter"
         onClick={onClear}
-        className="grid h-full w-[30px] place-items-center rounded-r-full text-fg-2 transition-colors hover:text-fg"
+        className="grid h-full w-[34px] place-items-center rounded-r-full text-fg-2 transition-colors hover:text-fg"
       >
         <X className="size-3.5" strokeWidth={2.4} aria-hidden />
       </button>

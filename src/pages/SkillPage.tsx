@@ -1,16 +1,14 @@
 import { CloudOff, Languages, SearchX } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { AdminChoiceButton, AdminStrip, EditCreditButton, RemoveSkillButton } from '@/components/admin/curation'
-import { ImagesButton } from '@/components/admin/images'
-import { COLUMN } from '@/components/detail/column'
+import { COLUMN, PHONE_STATS, PICTURES, TOP } from '@/components/detail/column'
 import { Kicker, Masthead, Rail } from '@/components/detail/parts'
 import { ProvenanceTag } from '@/components/detail/ProvenanceTag'
 import { DetailSkeleton } from '@/components/detail/skeleton'
-import { DeleteItemButton } from '@/components/item/DeleteItem'
+import { ItemMenu } from '@/components/item/ItemMenu'
 import { PagePictures } from '@/components/prompt/PagePictures'
 import { ShareLinkButton } from '@/components/prompt/page-actions'
-import { PageStats, StatsToggle } from '@/components/prompt/stats'
+import { PageStats } from '@/components/prompt/stats'
 import { Caveats, InstallPart, SkillText } from '@/components/skill/boxes'
 import { SkillGrid } from '@/components/skill/SkillCard'
 import { BackLink } from '@/components/ui/BackLink'
@@ -73,7 +71,11 @@ export default function SkillPage() {
   return <Detail key={skill.id} skill={skill} />
 }
 
-/** What it is and whose, what to know, how to install it, all of its text, and more. */
+/**
+ * What it is and whose, what to know, how to install it, all of its text, and more. What only some people do (delete it,
+ * the admin's controls) is behind "⋯", beside the way back. On a phone its picture comes first, its numbers after how to
+ * install it.
+ */
 function Detail({ skill }: { skill: SkillDetail }) {
   const { isAdmin } = useIsAdmin()
   const navigate = useNavigate()
@@ -83,11 +85,23 @@ function Detail({ skill }: { skill: SkillDetail }) {
   const pictured = images !== undefined && images.length > 0
 
   return (
-    <Page className={cn(COLUMN, 'pb-8')}>
+    <Page className={cn(COLUMN, 'pb-8 max-sm:flex max-sm:flex-col')}>
       <title>{`${name} · Skills · Underrated Prompts`}</title>
       <meta name="description" content={whatItDoes} />
 
-      <BackLink to="/skills">Back to skills</BackLink>
+      <div className={TOP}>
+        <BackLink to="/skills">Back to skills</BackLink>
+        <ItemMenu
+          item={item}
+          mine={mine}
+          isAdmin={isAdmin}
+          adminChoice={skill.adminChoice === true}
+          credit={credit}
+          imageCount={images?.length ?? 0}
+          onDeleted={() => navigate(mine ? '/profile' : '/skills', { replace: true })}
+          onTakenDown={() => navigate('/skills')}
+        />
+      </div>
 
       <header>
         <Kicker
@@ -107,23 +121,14 @@ function Detail({ skill }: { skill: SkillDetail }) {
         <Masthead title={name} deck={whatItDoes} tag={<ProvenanceTag item={skill} />} />
       </header>
 
-      <Rail stats={<PageStats stats={skill.stats} />}>
+      <Rail stats={<PageStats stats={skill.stats} kind="skill" className="max-sm:hidden" />}>
         <ShareLinkButton path={skillPath(skill)} title={`${name}: an agent skill`} text={whatItDoes} />
-        {mine && <DeleteItemButton item={item} look="rail" onDeleted={() => navigate('/profile', { replace: true })} />}
       </Rail>
-      {isAdmin && (
-        <AdminStrip>
-          <AdminChoiceButton item={item} on={skill.adminChoice === true} />
-          <EditCreditButton item={item} credit={credit} />
-          <ImagesButton item={item} count={images?.length ?? 0} />
-          <RemoveSkillButton skillId={id} name={name} onRemoved={() => navigate('/skills')} />
-          {!mine && <DeleteItemButton item={item} look="admin" onDeleted={() => navigate('/skills', { replace: true })} />}
-        </AdminStrip>
-      )}
 
-      {pictured && <PagePictures pictures={{ kind: 'images', images }} title={name} className="mt-6 sm:mt-[34px]" />}
+      {pictured && <PagePictures pictures={{ kind: 'images', images }} title={name} className={PICTURES} />}
       <Caveats caveats={skill.caveats} />
       <InstallPart skill={skill} first={!pictured && skill.caveats.length === 0} />
+      <PageStats stats={skill.stats} kind="skill" className={PHONE_STATS} />
       <SkillText skill={skill} />
       <More skill={skill} />
     </Page>
@@ -147,7 +152,6 @@ function More({ skill }: { skill: SkillDetail }) {
           <Link to="/skills" className="text-[13.5px] font-semibold text-fg-2 transition-colors hover:text-fg">
             All {data?.length}
           </Link>
-          <StatsToggle />
         </div>
       </div>
       <SkillGrid skills={others} narrow />

@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { m } from 'motion/react'
-import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AdminChoiceBadge } from '@/components/choice/AdminChoice'
 import { CardAuthor } from '@/components/credit/CardAuthor'
@@ -9,12 +8,11 @@ import type { Prompt } from '@/lib/api/types'
 import { TYPE_BY_ID } from '@/lib/catalog'
 import { cn } from '@/lib/cn'
 import { qk } from '@/lib/hooks/keys'
-import { useShowStats } from '@/lib/hooks/local'
 import { moreThanOnCard } from '@/lib/images'
 import { useImpression } from '@/lib/impressions'
-import { type CardPreview, getPreview, promptPath } from '@/lib/prompt-utils'
+import { getPreview, promptPath } from '@/lib/prompt-utils'
 import { BookmarkButton, CopyPromptButton } from './actions'
-import { GRID, NARROW_GRID } from './PromptGridSkeleton'
+import { CARD, CARD_FOOTER, CARD_MEDIA, CARD_TITLE, GRID, NARROW_GRID } from './PromptGridSkeleton'
 import { BeforeAfter, ChecklistView, CodeView, TextView } from './previews'
 import { CardStats } from './stats'
 
@@ -31,7 +29,7 @@ export function CardMedia({ prompt, onActivate }: { prompt: Prompt; onActivate?:
           loading="lazy"
           decoding="async"
           draggable={false}
-          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
       )
     case 'beforeAfter':
@@ -45,52 +43,39 @@ export function CardMedia({ prompt, onActivate }: { prompt: Prompt; onActivate?:
   }
 }
 
-/** The row above a text panel starts where the panel does, and takes up some of its margin, so they sit close together. */
-const ROW_ABOVE: Partial<Record<CardPreview['kind'], { row: string; panel: string }>> = {
-  text: { row: 'px-[21px]', panel: '-mt-[12px]' },
-  checklist: { row: 'px-[27px]', panel: '-mt-[11px]' },
-  code: { row: 'px-[13px]', panel: '-mt-px' },
-}
-
 /**
- * The picture or text panel, with the rank and the badge. Both lie on a picture, and so does how many more there are. A
- * text panel has no room for a badge: there they get a row of their own above it.
+ * The picture (or the words of a text panel) with, along its top, the rank and the badge on the left and the two round
+ * buttons on the right; how many more pictures there are, at the bottom. A text panel starts under that row.
  */
-function Media({ prompt, rank, onActivate }: { prompt: Prompt; rank?: number; onActivate?: () => void }) {
+function Media({ prompt, rank, inert, onActivate }: { prompt: Prompt; rank?: number; inert: boolean; onActivate?: () => void }) {
   const { kind } = getPreview(prompt)
-  const media = <CardMedia prompt={prompt} onActivate={onActivate} />
-  const ranked = rank !== undefined && (
-    <span
-      className={cn(
-        'rounded-md bg-black/65 px-2 py-0.5 text-[12.5px] font-bold tabular-nums backdrop-blur-sm',
-        rank <= 3 ? 'text-accent' : 'text-white',
-      )}
-    >
-      #{rank}
-    </span>
-  )
-  const row = (className: string, badge: ReactNode) =>
-    (ranked || badge) && (
-      <span className={cn('pointer-events-none flex items-center gap-1.5', className)}>
-        {ranked}
-        {badge}
-      </span>
-    )
-
-  const above = prompt.adminChoice ? ROW_ABOVE[kind] : undefined
-  if (above)
-    return (
-      <div className="flex h-full flex-col">
-        {row(cn('relative z-[1] pt-[12px]', above.row), <AdminChoiceBadge />)}
-        <div className={cn('min-h-0 flex-1', above.panel)}>{media}</div>
-      </div>
-    )
+  const pictured = kind === 'image' || kind === 'beforeAfter'
   return (
-    <>
-      {media}
-      {row('absolute left-2.5 top-2.5', prompt.adminChoice && <AdminChoiceBadge variant="overlay" />)}
-      <MoreImages count={moreThanOnCard(prompt)} />
-    </>
+    <div className={cn(CARD_MEDIA, kind === 'beforeAfter' && !inert && 'z-10')}>
+      <div className={cn('h-full', !pictured && 'pt-11')}>
+        <CardMedia prompt={prompt} onActivate={onActivate} />
+      </div>
+      {(rank !== undefined || prompt.adminChoice) && (
+        <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1.5">
+          {rank !== undefined && (
+            <span
+              className={cn(
+                'rounded-full bg-ink/75 px-2 py-[3px] text-[11.5px] font-semibold leading-4 tabular-nums backdrop-blur-md',
+                rank <= 3 ? 'text-accent' : 'text-fg',
+              )}
+            >
+              #{rank}
+            </span>
+          )}
+          {prompt.adminChoice && <AdminChoiceBadge variant="overlay" />}
+        </span>
+      )}
+      <MoreImages count={moreThanOnCard(prompt)} className="bottom-2 right-2" />
+      <div className="absolute right-2 top-2 z-20 flex items-center gap-1.5">
+        <CopyPromptButton prompt={prompt} disabled={inert} />
+        <BookmarkButton prompt={prompt} disabled={inert} />
+      </div>
+    </div>
   )
 }
 
@@ -102,14 +87,16 @@ interface PromptCardProps {
   index?: number
 }
 
+/**
+ * A prompt in a grid, quietly: its picture with the two round buttons on it, its title, and under a thin line who made it on
+ * the left and its numbers, small, on the right.
+ */
 export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCardProps) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const { shown: statsShown } = useShowStats()
   // A preview (the share form, the review queue) isn't a published prompt's card: nothing is counted.
   const ref = useImpression<HTMLElement>(inert ? null : prompt.id)
   const path = promptPath(prompt)
-  const interactiveMedia = getPreview(prompt).kind === 'beforeAfter'
 
   // The card already has the text, so opening it is instant. Its page has more (tips, settings, the video's link):
   // what the card has counts as out of date, so the page still reads its own file.
@@ -127,30 +114,22 @@ export function PromptCard({ prompt, rank, inert = false, index = 0 }: PromptCar
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: Math.min(index, 14) * 0.028 }}
       onPointerEnter={warm}
       onFocus={warm}
-      className="group relative flex flex-col overflow-hidden rounded-[10px] border border-line bg-card transition-colors duration-200 hover:border-line-3 has-[a.card-link:focus-visible]:ring-2 has-[a.card-link:focus-visible]:ring-accent"
+      className={CARD}
     >
-      <div className={cn('relative aspect-[11/8] overflow-hidden bg-card-2', interactiveMedia && !inert && 'z-10')}>
-        <Media prompt={prompt} rank={rank} onActivate={inert ? undefined : () => navigate(path)} />
-      </div>
+      <Media prompt={prompt} rank={rank} inert={inert} onActivate={inert ? undefined : () => navigate(path)} />
 
-      <div className="flex flex-col gap-[9px] px-[14px] pb-[9px] pt-[11px]">
-        <h3 className="truncate text-[15px] font-semibold leading-[21px] text-fg">
-          {inert ? (
-            prompt.title || 'Your prompt title'
-          ) : (
-            <Link to={path} className="card-link outline-none after:absolute after:inset-0 after:content-['']" title={prompt.title}>
-              {prompt.title}
-            </Link>
-          )}
-        </h3>
-        <div className="flex items-center justify-between gap-2">
-          <CardAuthor item={prompt} inert={inert} />
-          <div className="relative z-10 flex shrink-0 items-center gap-[10px]">
-            <CopyPromptButton prompt={prompt} disabled={inert} />
-            <BookmarkButton prompt={prompt} disabled={inert} />
-          </div>
-        </div>
-        {statsShown && !inert && <CardStats stats={prompt.stats} onOpen={() => navigate(path)} />}
+      <h3 className={CARD_TITLE}>
+        {inert ? (
+          prompt.title || 'Your prompt title'
+        ) : (
+          <Link to={path} className="card-link outline-none after:absolute after:inset-0 after:content-['']" title={prompt.title}>
+            {prompt.title}
+          </Link>
+        )}
+      </h3>
+      <div className={CARD_FOOTER}>
+        <CardAuthor item={prompt} inert={inert} />
+        {!inert && <CardStats stats={prompt.stats} kind="prompt" onOpen={() => navigate(path)} />}
       </div>
       <span className="sr-only">{TYPE_BY_ID[prompt.type].long}</span>
     </m.article>
@@ -166,4 +145,3 @@ export function PromptGrid({ prompts, ranked = false, narrow = false }: { prompt
     </div>
   )
 }
-

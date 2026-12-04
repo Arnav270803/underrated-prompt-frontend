@@ -144,15 +144,16 @@ describe('a skill card', () => {
     assert.doesNotMatch(html, /aspect-\[16\/9\]|self-start|more image/)
     // An empty list is none.
     assert.equal(await card({ skill: { ...bare, images: [] } }), html)
-    // Its first child is the text, as it ever was.
-    assert.match(html, /^<article [^>]*><div class="flex flex-1 flex-col px-\[16px\] pt-\[14px\]">/)
+    // Its first child is the text.
+    assert.match(html, /^<article [^>]*><div class="flex flex-1 flex-col px-2 pt-3">/)
   })
 
   it('in a preview leads nowhere and counts nothing', async () => {
     const html = await card({ skill: skill({ images: images(2), credit: undefined }), inert: true })
     assert.deepEqual(linksIn(html), [])
     assert.match(html, /<button[^>]*disabled/)
-    assert.match(textOf(html), /Copy install/)
+    assert.deepEqual(buttonsIn(html).map(({ text }) => text), ['Copy install'])
+    assert.doesNotMatch(textOf(html), /Impressions|People used/)
     assert.deepEqual(linksIn(await card({ skill: skill({ command: undefined, credit: undefined }), inert: true })), [])
   })
 
@@ -217,19 +218,24 @@ describe('on its page', () => {
     assert.deepEqual(buttonsIn(alone).map(({ text }) => text), ['Enlarge the images'])
   })
 
-  it('the admin, and nobody else, has a way to change them', async () => {
+  it('the admin, and nobody else, has a way to change them: in the page\'s "⋯" menu, with how many there are', async () => {
+    type Groups = (props: object, open: () => void, choice: { toggle: () => void; pending: boolean }) => Array<{ items: Array<{ label: string }> }>
+    const { itemMenuGroups } = await app.load<{ itemMenuGroups: Groups }>('/src/components/item/ItemMenu.tsx')
+    const offered = (isAdmin: boolean, mine: boolean, imageCount: number) =>
+      itemMenuGroups({ item: { kind: 'prompt', id: 'P000000001', title: 'X' }, mine, isAdmin, adminChoice: false, credit: null, imageCount }, () => undefined, {
+        toggle: () => undefined,
+        pending: false,
+      })
+        .flatMap((group) => group.items.map((item) => item.label))
+        .filter((label) => /images/i.test(label))
+    assert.deepEqual(offered(true, false, 2), ['Images (2)'])
+    assert.deepEqual(offered(true, true, 0), ['Add images'])
+    assert.deepEqual(offered(false, true, 2), [])
+    assert.deepEqual(offered(false, false, 4), [])
+    // On the page itself there is no such button, for anybody.
     const buttons = (html: string) => buttonsIn(mainOf(html)).flatMap(({ text }) => (/images/i.test(text) && !/Enlarge/.test(text) ? [text] : []))
-    for (const [item, expected] of [
-      [withImages(2), 'Images (2)'],
-      [prompt(), 'Add images'],
-    ] as const) {
-      assert.deepEqual(await signedInAs('admin', async (me) => buttons(await openPrompt(item, me))), [expected])
-      assert.deepEqual(await signedInAs('creator', async (me) => buttons(await openPrompt(item, me))), [])
-      assert.deepEqual(buttons(await openPrompt(item)), [])
-    }
-    const four = skill({ images: images(4) })
-    assert.deepEqual(await signedInAs('admin', async (me) => buttons(await openSkill(four, me))), ['Images (4)'])
-    assert.deepEqual(await signedInAs('creator', async (me) => buttons(await openSkill(four, me))), [])
+    assert.deepEqual(await signedInAs('admin', async (me) => buttons(await openPrompt(withImages(2), me))), [])
+    assert.deepEqual(await signedInAs('admin', async (me) => buttons(await openSkill(skill({ images: images(4) }), me))), [])
   })
 })
 

@@ -4,9 +4,10 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 
 /**
  * Global search. Typing updates `?q=` on the Prompts page (debounced), so results are shareable.
- * Press "/" anywhere to jump here.
+ * Press "/" anywhere to jump here. `focusNow`: it has just been opened (a phone's bar hides it until then); `onSlash`:
+ * "/" was pressed, so whatever hides it should show it.
  */
-export function SearchBox() {
+export function SearchBox({ focusNow = false, onSlash }: { focusNow?: boolean; onSlash?: () => void }) {
   const [params] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -27,12 +28,17 @@ export function SearchBox() {
       const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       if (event.key === '/' && !typing) {
         event.preventDefault()
+        onSlash?.()
         inputRef.current?.focus()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [onSlash])
+
+  useEffect(() => {
+    if (focusNow) inputRef.current?.focus()
+  }, [focusNow])
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 

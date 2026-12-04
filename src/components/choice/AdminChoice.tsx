@@ -1,20 +1,24 @@
 /** Admin choice: what the site's admin picked. The badge everyone sees on it, and the chip that shows only those. */
 import { Award } from 'lucide-react'
+import { CHIP, CHIP_OFF, CHIP_ON } from '@/components/feed/chips'
 import { cn } from '@/lib/cn'
 
-/** `overlay`: on a picture, whatever is in it. `page`: beside the other badges on something's own page. */
-export function AdminChoiceBadge({ variant = 'card' }: { variant?: 'card' | 'overlay' | 'page' }) {
+const BADGES = {
+  card: 'gap-1 rounded-full bg-accent/15 px-2 py-[3px] text-[11.5px] font-semibold leading-4 text-accent',
+  /** On a card's picture, whatever is in it: the sign alone in dark glass, like the round buttons beside it. */
+  overlay: 'size-[26px] justify-center rounded-full bg-ink/75 backdrop-blur-md',
+  /** On a card without a picture: the sign and a quiet word, nothing around them. */
+  quiet: 'gap-1 text-[12px] font-medium leading-4 text-muted',
+  /** Beside the other badges on something's own page. */
+  page: 'gap-1.5 rounded-full bg-accent/15 px-2.5 py-1 text-[12.5px] font-semibold text-accent',
+}
+
+export function AdminChoiceBadge({ variant = 'card' }: { variant?: keyof typeof BADGES }) {
+  const alone = variant === 'overlay'
   return (
-    <span
-      title="Picked by the admin"
-      className={cn(
-        'inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-semibold',
-        variant === 'page' ? 'gap-1.5 px-2.5 py-1 text-[12.5px]' : 'gap-1 px-2 py-[3px] text-[11.5px] leading-4',
-        variant === 'overlay' ? 'bg-ink/85 text-fg backdrop-blur-sm' : 'bg-accent/15 text-accent',
-      )}
-    >
-      <Award className={cn(variant === 'page' ? 'size-3.5' : 'size-[13px]', 'text-accent')} strokeWidth={2.2} aria-hidden />
-      Admin choice
+    <span title={alone ? 'Admin choice: picked by the admin' : 'Picked by the admin'} className={cn('inline-flex shrink-0 items-center whitespace-nowrap', BADGES[variant])}>
+      <Award className={cn(variant === 'page' ? 'size-3.5' : alone ? 'size-[14px]' : 'size-[13px]', 'text-accent')} strokeWidth={2.2} aria-hidden />
+      <span className={alone ? 'sr-only' : undefined}>Admin choice</span>
     </span>
   )
 }
@@ -27,11 +31,7 @@ export function AdminChoiceChip({ pressed, onToggle, className }: { pressed: boo
       aria-pressed={pressed}
       title={pressed ? 'Show everything again' : 'Show only what the admin picked'}
       onClick={onToggle}
-      className={cn(
-        'flex h-[31px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-[12px] text-[13px] font-medium transition-colors duration-150',
-        pressed ? 'border-accent bg-accent/[0.12] text-fg' : 'border-line bg-card text-fg-2 hover:border-line-2 hover:text-fg',
-        className,
-      )}
+      className={cn(CHIP, pressed ? CHIP_ON : CHIP_OFF, className)}
     >
       <Award className="size-[14px] text-accent" strokeWidth={2.2} aria-hidden />
       Admin choice

@@ -7,20 +7,25 @@ import type { ChecklistItem } from '@/lib/prompt-utils'
 
 /* ---------------------------------------------------------------- text */
 
+/** On a card, so small a preview: the words without the marks of Markdown (# before a heading, **bold**), which only clutter it. */
+export const plainText = (text: string) => text.replace(/^[ \t]*#{1,6}[ \t]+/gm, '').replace(/\*\*|__/g, '')
+
 export function TextView({ heading, text, size = 'card' }: { heading: string | null; text: string; size?: 'card' | 'page' }) {
   const page = size === 'page'
-  const paragraphs = text.split(/\n\s*\n/)
+  const paragraphs = (page ? text : plainText(text)).split(/\n\s*\n/)
   return (
-    <div className={cn('flex h-full flex-col bg-card-2', page ? 'p-5 sm:p-6' : 'px-[21px] pb-[17px] pt-[23px]')}>
+    <div className={cn('flex h-full flex-col bg-card-2', page ? 'p-5 sm:p-6' : 'px-[18px] pb-[14px] pt-1')}>
       {heading && (
-        <p className={cn('font-semibold text-fg', page ? 'mb-3 break-words text-[16px]' : 'mb-[12px] truncate text-[15.5px] leading-6 tracking-[-0.005em]')}>
+        <p className={cn('font-semibold', page ? 'mb-3 break-words text-[16px] text-fg' : 'mb-[6px] truncate text-[14px] leading-6 text-fg-2')}>
           {heading}
         </p>
       )}
       <div
         className={cn(
-          'min-h-0 flex-1 overflow-hidden rounded-[9px] border border-line bg-inset text-fg-2',
-          page ? 'space-y-4 break-words p-5 text-[15px] leading-[1.75] sm:p-6' : 'fade-bottom space-y-[9px] px-[16px] py-[14px] text-[13px] leading-[1.72]',
+          'min-h-0 flex-1 overflow-hidden',
+          page
+            ? 'space-y-4 break-words rounded-[9px] border border-line bg-inset p-5 text-[15px] leading-[1.75] text-fg-2 sm:p-6'
+            : 'fade-bottom space-y-[8px] text-[12.5px] leading-[1.7] text-muted',
         )}
       >
         {paragraphs.map((paragraph, i) => (
@@ -38,22 +43,22 @@ export function TextView({ heading, text, size = 'card' }: { heading: string | n
 export function ChecklistView({ heading, items, size = 'card' }: { heading: string | null; items: ChecklistItem[]; size?: 'card' | 'page' }) {
   const page = size === 'page'
   return (
-    <div className={cn('flex h-full flex-col bg-card-2', page ? 'p-5 sm:p-6' : 'pb-4 pl-[27px] pr-[14px] pt-[22px]')}>
+    <div className={cn('flex h-full flex-col bg-card-2', page ? 'p-5 sm:p-6' : 'px-[18px] pb-[14px] pt-1')}>
       {heading && (
-        <p className={cn(page ? 'mb-3 break-words text-[16px] font-semibold text-fg' : 'mb-[14px] truncate text-[17px] font-bold leading-6 text-fg')}>{heading}</p>
+        <p className={cn('font-semibold', page ? 'mb-3 break-words text-[16px] text-fg' : 'mb-[6px] truncate text-[14px] leading-6 text-fg-2')}>{heading}</p>
       )}
-      <ul className="overflow-hidden rounded-[9px] bg-inset">
+      <ul className={cn('overflow-hidden', page ? 'rounded-[9px] bg-inset' : 'fade-bottom min-h-0')}>
         {items.map((item, i) => (
           <li
             key={i}
             className={cn(
-              'flex items-center gap-3 border-line text-fg-2',
-              i > 0 && 'border-t',
-              page ? 'px-5 py-3.5 text-[15px]' : 'px-[11px] py-[5px] text-[13px] leading-[18px]',
+              'flex items-center gap-3',
+              page ? 'border-line px-5 py-3.5 text-[15px] text-fg-2' : 'py-[3px] text-[12.5px] leading-[18px] text-muted',
+              page && i > 0 && 'border-t',
             )}
           >
             <Check
-              className={cn('shrink-0', item.done ? 'text-success' : 'text-faint', page ? 'size-[18px]' : 'size-[15px]')}
+              className={cn('shrink-0', item.done ? 'text-success' : 'text-faint', page ? 'size-[18px]' : 'size-[13px]')}
               strokeWidth={2.6}
               aria-hidden
             />
