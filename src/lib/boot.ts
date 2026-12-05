@@ -1,32 +1,77 @@
 /**
- * The loading screen in index.html. It is there before any code is, shows itself only if the app takes a while (CSS alone,
- * so a fast load never sees it), and lets every click through. The app takes it away as soon as there is something to see.
+ * The loading screen in index.html. It is there before any code is, shows itself on every visit (CSS alone), and lets
+ * every click through. The app takes it away once its shell is there and the animation has played, or at once where
+ * less motion is asked for. A cap takes it away if something is stuck.
  */
 
 export const BOOT_FADE_MS = 180
+/**
+ * How long the screen stays at least, so the word-wipe can play. The CSS animation itself is 9 s, with
+ * cubic-bezier(0.06, 0.72, 0.12, 1): most of the motion is done by about this time.
+ */
+export const BOOT_MIN_MS = 3_600
 /** It never stays longer than this once the app runs, whatever the app is waiting for. */
-export const BOOT_CAP_MS = 6_000
-/** Fainter than this, it has hardly begun to show: nobody has seen it, and nobody should. */
-const FAINT = 0.08
+export const BOOT_CAP_MS = 20_000
 
 const element = () => document.getElementById('boot')
 
-/** Takes it away: at once if it hasn't shown (or less motion is asked for), otherwise it fades. Safe to call again. */
-export function endBoot(): void {
-  const boot = element()
-  if (!boot || boot.dataset.leaving) return
-  const { visibility, opacity } = getComputedStyle(boot)
-  const seen = visibility !== 'hidden' && Number(opacity) > FAINT
-  if (!seen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+let hideTimer: ReturnType<typeof setTimeout> | undefined
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function clearHideTimer(): void {
+  if (hideTimer === undefined) return
+  window.clearTimeout(hideTimer)
+  hideTimer = undefined
+}
+
+function dismiss(boot: HTMLElement, instant: boolean): void {
+  clearHideTimer()
+  if (instant) {
     boot.remove()
     return
   }
   boot.dataset.leaving = 'true'
   // From wherever its own fade has got to.
+  const { opacity } = getComputedStyle(boot)
   Object.assign(boot.style, { animation: 'none', visibility: 'visible', opacity })
   void boot.offsetWidth
   Object.assign(boot.style, { transition: `opacity ${BOOT_FADE_MS}ms ease-out`, opacity: '0' })
   window.setTimeout(() => boot.remove(), BOOT_FADE_MS + 20)
+}
+
+/**
+ * Takes it away once the animation has had its time (or at once if less motion is asked for). Safe to call again.
+ * Call this when the app's shell is there; if the animation is still playing, the screen stays until it has finished.
+ */
+export function endBoot(): void {
+  settleBoot(false)
+}
+
+function settleBoot(force: boolean): void {
+  const boot = element()
+  if (!boot || boot.dataset.leaving) return
+  if (reducedMotion()) {
+    dismiss(boot, true)
+    return
+  }
+  if (!force) {
+    const wait = BOOT_MIN_MS - performance.now()
+    if (wait > 0) {
+      if (hideTimer !== undefined) return
+      hideTimer = window.setTimeout(() => {
+        hideTimer = undefined
+        settleBoot(false)
+      }, wait)
+      return
+    }
+  }
+  dismiss(boot, false)
+}
+
+/** Called when the app starts: however long the first page takes, the screen doesn't outlast the cap. */
+export function capBoot(): void {
+  if (element()) window.setTimeout(() => settleBoot(true), BOOT_CAP_MS)
 }
 
 /**
@@ -49,9 +94,4 @@ export function whenStyled(run: () => void): void {
   link.addEventListener('error', go)
   // (It may have failed before anybody listened.)
   window.addEventListener('load', go)
-}
-
-/** Called when the app starts: however long the first page takes, the screen doesn't outlast the cap. */
-export function capBoot(): void {
-  if (element()) window.setTimeout(endBoot, BOOT_CAP_MS)
 }

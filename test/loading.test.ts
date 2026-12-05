@@ -1,6 +1,6 @@
 /**
- * Loading: the screen before the app is there, the line across the top, and skeletons. Quick things show none of it, and
- * where less motion is asked for nothing moves.
+ * Loading: the screen before the app is there, the line across the top, and skeletons. The screen plays on every visit.
+ * Quick page changes show none of the top line, and where less motion is asked for nothing moves.
  */
 import { motion } from './support/dom.ts'
 import assert from 'node:assert/strict'
@@ -173,15 +173,18 @@ describe('the loading screen', () => {
     assert.throws(() => stylesheetAfterBoot(asBuilt.replace('<!-- stylesheet -->', '')), /Expected one/)
   })
 
-  it('shows itself only after a third of a second, whatever the app does', () => {
+  it('shows itself at once, on every visit', () => {
     const screen = rule('#boot')
     assert.match(screen, /visibility: hidden; opacity: 0;/)
-    const [, duration, delay] = /animation: boot-in ([\d.]+)s ease-in ([\d.]+)s both/.exec(screen)!
-    assert.ok(Number(delay) >= 0.3 && Number(delay) <= 0.4, `${delay} s`)
-    assert.ok(Number(duration) <= 0.4)
+    const fade = /animation: boot-in ([\d.]+)s ease-in both/.exec(screen)
+    assert.ok(fade, screen)
+    assert.ok(Number(fade[1]) <= 0.4)
+    assert.ok(!/animation: boot-in [\d.]+s ease-in [\d.]+s both/.test(screen), 'still delayed')
     assert.match(rules, /@keyframes boot-in \{ to \{ visibility: visible; opacity: 1; \} \}/)
-    // What moves in it starts with it.
-    for (const selector of ['.boot-lit', '.boot-lit svg', '.boot-rule i']) assert.match(rule(selector), new RegExp(` ${delay}s both`), selector)
+    // What moves in it starts with it, with no delay.
+    for (const selector of ['.boot-lit', '.boot-lit svg', '.boot-rule i']) {
+      assert.match(rule(selector), /animation: [\w-]+ 9s cubic-bezier\([^)]+\) both/, selector)
+    }
   })
 
   it('never takes a click, and covers everything while it is there', () => {
@@ -295,20 +298,24 @@ describe('the loading screen', () => {
     })
   })
 
-  describe('goes as soon as there is something to see', () => {
-    type Boot = { endBoot: () => void; capBoot: () => void; BOOT_FADE_MS: number; BOOT_CAP_MS: number }
+  describe('gives way once the animation has played and the app is there', () => {
+    type Boot = { endBoot: () => void; capBoot: () => void; BOOT_FADE_MS: number; BOOT_CAP_MS: number; BOOT_MIN_MS: number }
     let lib: Boot
     let app: Awaited<ReturnType<typeof openScreen>>
+    let realNow: () => number
     before(async () => {
       app = await openScreen()
       lib = await app.load<Boot>('/src/lib/boot.ts')
+      realNow = performance.now.bind(performance)
     })
     after(async () => {
+      Object.defineProperty(performance, 'now', { value: realNow, configurable: true })
       await app.close()
     })
     afterEach(() => {
       document.getElementById('boot')?.remove()
       motion.reduced = false
+      Object.defineProperty(performance, 'now', { value: realNow, configurable: true })
     })
     const there = () => document.getElementById('boot')
     /** The screen, as far as its own fade has got. */
@@ -319,16 +326,44 @@ describe('the loading screen', () => {
       document.body.append(screen)
       return screen
     }
+    function setNow(ms: number) {
+      Object.defineProperty(performance, 'now', { value: () => ms, configurable: true })
+    }
 
-    it('at once, if it never showed, or has hardly begun to: nobody sees it', () => {
-      for (const style of ['visibility: hidden; opacity: 0', 'visibility: visible; opacity: 0.05']) {
-        put(style)
-        lib.endBoot()
-        assert.ok(!there(), style)
-      }
+    it('stays at least as long as the words take to light, about three or four seconds', () => {
+      assert.ok(lib.BOOT_MIN_MS >= 3_000 && lib.BOOT_MIN_MS <= 4_000, `${lib.BOOT_MIN_MS}`)
+      assert.ok(lib.BOOT_CAP_MS > lib.BOOT_MIN_MS)
+      assert.ok(lib.BOOT_CAP_MS <= 30_000)
     })
 
-    it('fading from wherever it has got to, if it did', async () => {
+    it('stays until that time if the app is ready early, then fades', async (t) => {
+      const timers: Array<[() => void, number]> = []
+      t.mock.method(globalThis, 'setTimeout', (run: () => void, ms: number) => {
+        timers.push([run, ms])
+        return timers.length
+      })
+      setNow(400)
+      const screen = put('visibility: visible; opacity: 1')
+      lib.endBoot()
+      assert.equal(there(), screen)
+      assert.equal(screen.style.opacity, '1')
+      assert.deepEqual(
+        timers.map(([, ms]) => ms),
+        [lib.BOOT_MIN_MS - 400],
+      )
+      // Said again, it is the same wait.
+      lib.endBoot()
+      assert.deepEqual(
+        timers.map(([, ms]) => ms),
+        [lib.BOOT_MIN_MS - 400],
+      )
+      setNow(lib.BOOT_MIN_MS)
+      timers[0]![0]()
+      assert.deepEqual([screen.style.opacity, screen.style.animation, screen.style.transition], ['0', 'none', `opacity ${lib.BOOT_FADE_MS}ms ease-out`])
+    })
+
+    it('fades at once if the animation has already finished, from wherever it has got to', async () => {
+      setNow(lib.BOOT_MIN_MS)
       const screen = put('visibility: visible; opacity: 0.6')
       lib.endBoot()
       assert.equal(there(), screen)
@@ -341,7 +376,8 @@ describe('the loading screen', () => {
       assert.ok(lib.BOOT_FADE_MS <= 300)
     })
 
-    it('at once where less motion is asked for', () => {
+    it('at once where less motion is asked for, even before the animation would have finished', () => {
+      setNow(0)
       motion.reduced = true
       put('visibility: visible; opacity: 1')
       lib.endBoot()
@@ -354,19 +390,24 @@ describe('the loading screen', () => {
       assert.ok(!there())
     })
 
-    it('when the app is there, whatever the page in it still reads', async () => {
-      put('visibility: hidden; opacity: 0')
+    it('when the app is there after the animation, whatever the page in it still reads', async () => {
+      setNow(lib.BOOT_MIN_MS)
+      put('visibility: visible; opacity: 1')
       await app.open('/skills', [])
-      assert.ok(!there())
+      assert.equal(there()!.style.opacity, '0')
+      await until('it is gone', () => !there(), lib.BOOT_FADE_MS + 400)
     })
 
-    it('in any case after a few seconds of the app', async (t) => {
+    it('in any case after a few seconds of the app, even if the animation has not finished', async (t) => {
       const timers: Array<[() => void, number]> = []
       t.mock.method(globalThis, 'setTimeout', (run: () => void, ms: number) => void timers.push([run, ms]))
+      setNow(0)
       put('visibility: visible; opacity: 1')
       lib.capBoot()
-      assert.deepEqual(timers.map(([, ms]) => ms), [lib.BOOT_CAP_MS])
-      assert.ok(lib.BOOT_CAP_MS <= 8_000)
+      assert.deepEqual(
+        timers.map(([, ms]) => ms),
+        [lib.BOOT_CAP_MS],
+      )
       timers[0]![0]()
       assert.equal(there()!.style.opacity, '0')
     })
