@@ -25,10 +25,21 @@ function clearHideTimer(): void {
   hideTimer = undefined
 }
 
+/** What is waiting for the screen to be gone (`afterBoot`). */
+const waiting = new Set<() => void>()
+
+function remove(boot: HTMLElement): void {
+  boot.remove()
+  for (const run of [...waiting]) {
+    waiting.delete(run)
+    run()
+  }
+}
+
 function dismiss(boot: HTMLElement, instant: boolean): void {
   clearHideTimer()
   if (instant) {
-    boot.remove()
+    remove(boot)
     return
   }
   boot.dataset.leaving = 'true'
@@ -37,7 +48,20 @@ function dismiss(boot: HTMLElement, instant: boolean): void {
   Object.assign(boot.style, { animation: 'none', visibility: 'visible', opacity })
   void boot.offsetWidth
   Object.assign(boot.style, { transition: `opacity ${BOOT_FADE_MS}ms ease-out`, opacity: '0' })
-  window.setTimeout(() => boot.remove(), BOOT_FADE_MS + 20)
+  window.setTimeout(() => remove(boot), BOOT_FADE_MS + 20)
+}
+
+/**
+ * Runs `run` once the screen is gone, faded out and all (at once if there is none): what plays when the page appears
+ * shouldn't play behind it. Returns what calls it off.
+ */
+export function afterBoot(run: () => void): () => void {
+  if (!element()) {
+    run()
+    return () => undefined
+  }
+  waiting.add(run)
+  return () => void waiting.delete(run)
 }
 
 /**

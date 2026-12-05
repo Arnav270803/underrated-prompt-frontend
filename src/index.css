@@ -240,6 +240,67 @@
   }
 }
 
+/*
+ * The hand-drawn line under "Prompts" in the home page's name (components/feed/Squiggle.tsx). It hangs from a mark on the
+ * baseline at the start of the word that takes no room, so the name is set exactly as it is without it, and whatever font
+ * draws the name, the line keeps its distance from the baseline. Its sizes are in em: it follows the name at every size.
+ * Brand orange, which no theme changes. It draws itself from the left (the path's length is 1), once a visit, after the
+ * loading screen; where less motion is asked for, it is simply there.
+ */
+@layer components {
+  .squiggle {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    height: 0;
+    vertical-align: baseline;
+    pointer-events: none;
+  }
+
+  .squiggle svg {
+    position: absolute;
+    top: 0.19em;
+    left: -0.06em;
+    width: 3em;
+    height: 0.16em;
+    overflow: visible;
+  }
+
+  .squiggle path {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .squiggle[data-state="waiting"] path {
+    visibility: hidden;
+  }
+
+  .squiggle[data-state="drawing"] path {
+    stroke-dasharray: 1 1;
+    animation: squiggle-draw 1.05s ease-out both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .squiggle[data-state] path {
+      visibility: visible;
+      stroke-dasharray: none;
+      animation: none;
+    }
+  }
+}
+
+@keyframes squiggle-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {
